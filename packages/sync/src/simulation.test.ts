@@ -29,14 +29,15 @@ const platformRandomness = vi.hoisted(() => {
   const platformCrypto = globalThis.crypto;
   const fillRandomly = platformCrypto.getRandomValues.bind(platformCrypto);
   const pickRandomly = Math.random;
-  platformCrypto.getRandomValues = <View extends ArrayBufferView | null>(view: View): View => {
-    if (state.source === null || view === null) {
+  const fillFromSource = (view: ArrayBufferView): ArrayBufferView => {
+    if (state.source === null) {
       return fillRandomly(view);
     }
     const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
     bytes.set(state.source.bytes(bytes.length));
     return view;
   };
+  platformCrypto.getRandomValues = fillFromSource as typeof platformCrypto.getRandomValues;
   Math.random = () => (state.source === null ? pickRandomly() : state.source.next());
   return state;
 });
