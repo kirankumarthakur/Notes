@@ -8,12 +8,21 @@ import { runSimulation } from './simulation/notebook-simulation';
  * whatever order replicas sync in and whatever goes wrong on the way, they end up with equal
  * documents and no acknowledged edit is lost. `runSimulation` documents the faults and the
  * checks; a failure names the seed, and `INKLEAF_SIMULATION_SEED=<n>` replays just that one.
+ * `INKLEAF_SIMULATION_SEED=<first>-<last>` runs a range, for exploring beyond the fixed set.
  */
 
 const FIXED_SEEDS = Array.from({ length: 32 }, (_, index) => index + 1);
 
 const replaySeed = process.env['INKLEAF_SIMULATION_SEED'];
-const seeds = replaySeed === undefined ? FIXED_SEEDS : [Number(replaySeed)];
+const seeds = replaySeed === undefined ? FIXED_SEEDS : parseSeeds(replaySeed);
+
+function parseSeeds(text: string): number[] {
+  const [first, last = first] = text.split('-').map(Number);
+  if (first === undefined || !Number.isSafeInteger(first) || !Number.isSafeInteger(last)) {
+    throw new RangeError(`INKLEAF_SIMULATION_SEED must be <n> or <first>-<last>, not "${text}"`);
+  }
+  return Array.from({ length: Math.max(last - first + 1, 1) }, (_, index) => first + index);
+}
 
 /**
  * Ids, nonces and CRDT client ids come from the platform's random source. Seeding it makes a

@@ -23,7 +23,7 @@ import { SyncFailedError } from '../sync-engine';
 import type { RemoteCall, RemoteFault } from '../testing/faulty-remote-store';
 import { FaultyRemoteStore } from '../testing/faulty-remote-store';
 import { digestNotebookIndex, digestPageDocument } from './document-digest';
-import type { StoreListing } from './durability-oracle';
+import type { StoreListing, TrackedOperation } from './durability-oracle';
 import { DurabilityOracle } from './durability-oracle';
 import type { JournalFate, ReplicaBackup } from './simulated-replica';
 import { SimulatedReplica } from './simulated-replica';
@@ -292,6 +292,20 @@ class NotebookSimulation {
 
     const listings = await this.listAllStores();
     if (isRollback) {
+      this.oracle.forgetHolder(replica.name);
+    }
+    const storeNames = ['the remote', ...this.replicas.map((each) => each.name)];
+    for (const [storeIndex, listing] of listings.entries()) {
+      const storeName = storeNames[storeIndex] as string;
+      const dropped = this.oracle.findOperationsDroppedBy(storeName, listing);
+      if (dropped.length > 0) {
+        throw this.failure(
+          `after step ${step}, ${storeName} gave up its copy of ${dropped.length} acknowledged ` +
+            `operation(s) without holding a replacement: ${describeOperations(dropped)}`,
+        );
+      }
+    }
+    if (isRollback) {
       this.summary.maybeLostOperations += this.oracle.demoteUnheldOperations(listings);
       return;
     }
@@ -299,15 +313,7 @@ class NotebookSimulation {
     if (lost.length > 0) {
       throw this.failure(
         `after step ${step}, no store holds the bytes of ${lost.length} acknowledged ` +
-          `operation(s): ${lost
-            .slice(0, 5)
-            .map(
-              (operation) =>
-                `${operation.label} [${operation.carriers
-                  .map((carrier) => `${carrier.path}@${carrier.endOffset}`)
-                  .join(', ')}]`,
-            )
-            .join('; ')}`,
+          `operation(s): ${describeOperations(lost)}`,
       );
     }
   }
@@ -833,6 +839,18 @@ class NotebookSimulation {
   private failure(detail: string): SimulationFailure {
     return new SimulationFailure(this.seed, detail, this.recentActions);
   }
+}
+
+function describeOperations(operations: readonly TrackedOperation[]): string {
+  return operations
+    .slice(0, 5)
+    .map(
+      (operation) =>
+        `${operation.label} [${operation.carriers
+          .map((carrier) => `${carrier.path}@${carrier.endOffset}`)
+          .join(', ')}]`,
+    )
+    .join('; ');
 }
 
 function pageIdsOfListing(listing: StoreListing): PageId[] {

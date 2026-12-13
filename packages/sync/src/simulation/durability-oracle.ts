@@ -24,6 +24,8 @@ export interface TrackedOperation {
    */
   status: 'acknowledged' | 'maybe-lost';
   readonly carriers: Carrier[];
+  /** The stores that held the operation's bytes when each was last looked at. */
+  readonly holders: Set<string>;
 }
 
 /** The files of one store: path → size. */
@@ -73,6 +75,7 @@ export class DurabilityOracle {
       label,
       status: 'acknowledged',
       carriers: [carrier],
+      holders: new Set(),
     });
   }
 
@@ -116,6 +119,31 @@ export class DurabilityOracle {
         !this.isExemptFromHolding(operation) &&
         !isHeld(operation, stores),
     );
+  }
+
+  /**
+   * The operations the store called `storeName` held when it was last looked at and holds no
+   * more. A store only ever gives up a file for a complete snapshot that replaces it, so unless
+   * the store was rolled back in between ({@link forgetHolder}) each one is a copy that was
+   * deleted before its replacement had arrived — whether or not another store still has one.
+   */
+  findOperationsDroppedBy(storeName: string, listing: StoreListing): TrackedOperation[] {
+    const dropped: TrackedOperation[] = [];
+    for (const operation of this.operations) {
+      if (isHeld(operation, [listing])) {
+        operation.holders.add(storeName);
+      } else if (operation.holders.delete(storeName) && !this.isExemptFromHolding(operation)) {
+        dropped.push(operation);
+      }
+    }
+    return dropped;
+  }
+
+  /** Notes that `storeName` was rolled back: what it held before says nothing any more. */
+  forgetHolder(storeName: string): void {
+    for (const operation of this.operations) {
+      operation.holders.delete(storeName);
+    }
   }
 
   /**
