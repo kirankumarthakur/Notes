@@ -2,7 +2,7 @@
 
 Read `docs/architecture/01-high-level-design.md` first; the format is specified in
 `02-storage-format.md`, module design in `03-low-level-design.md`, the pen pipeline in
-`04-ink-engine.md`. Use the vocabulary defined in the high-level design (§2) exactly.
+`04-ink-engine.md`, the app's screens and code organisation in `05-app-design.md`. Use the vocabulary defined in the high-level design (§2) exactly.
 
 ## Commands
 
