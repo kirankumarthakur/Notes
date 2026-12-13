@@ -166,7 +166,7 @@ function supersededPathsOn(
 ): Set<string> {
   const superseded = new Set<string>();
   for (const snapshot of completeSnapshots) {
-    if (!sizes.has(snapshot.path)) {
+    if (sizes.get(snapshot.path) !== snapshot.sizeBytes) {
       continue;
     }
     const directory = directoryOfPath(snapshot.path);

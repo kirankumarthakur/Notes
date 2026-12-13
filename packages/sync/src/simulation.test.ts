@@ -17,11 +17,11 @@ const replaySeed = process.env['INKLEAF_SIMULATION_SEED'];
 const seeds = replaySeed === undefined ? FIXED_SEEDS : parseSeeds(replaySeed);
 
 function parseSeeds(text: string): number[] {
-  const [first, last = first] = text.split('-').map(Number);
-  if (first === undefined || !Number.isSafeInteger(first) || !Number.isSafeInteger(last)) {
+  const [first = Number.NaN, last = first] = text.split('-').map(Number);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || last < first) {
     throw new RangeError(`INKLEAF_SIMULATION_SEED must be <n> or <first>-<last>, not "${text}"`);
   }
-  return Array.from({ length: Math.max(last - first + 1, 1) }, (_, index) => first + index);
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index);
 }
 
 /**

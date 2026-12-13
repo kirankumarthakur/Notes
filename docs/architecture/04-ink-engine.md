@@ -320,11 +320,12 @@ committed layers and the overlay. It is the only class the app constructs.
   palm between words; eraser end and barrel button where present; hover; pinch while a pen is in
   range; latency overlay reading (`performance.now() − event.timeStamp` at paint).
 
-## 12. Latency — the first priority
+## 12. Latency
 
-Pen-to-ink delay is what a person feels before anything else, so it outranks every other concern
-in this package. The engine stacks five measures; each is feature-detected and each works without
-the others.
+Pen-to-ink delay is what a person feels before anything else. Together with performance and
+completeness of ink, Markdown and LaTeX it is one of the project's three equal priorities
+([ADR 0008](../adr/0008-desktop-first.md)). The engine stacks five measures; each is
+feature-detected and each works without the others.
 
 | #   | Measure                                                                                                                                                                                                                                                                                                                                            | Removes                                          |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |

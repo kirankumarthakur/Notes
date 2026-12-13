@@ -27,9 +27,10 @@ a real window with its own icon, file associations, and no address bar.
 
 ## Priorities
 
-In order: **pen latency**, **performance** (large pages and notebooks stay fast; the app starts
-quickly), then **complete ink, Markdown and LaTeX**. Typst, the sync server and tablet behaviour
-are secondary: kept, but never allowed to cost the first three anything.
+Three things are the priority, together and unranked: **pen latency**, **performance** (large
+pages and notebooks stay fast; the app starts quickly), and **complete ink, Markdown and LaTeX
+support**. None is traded against another. Typst, the sync server and tablet behaviour are
+secondary: kept, but never allowed to cost those three anything.
 
 ## Why keep TypeScript, now that tablets are out of the argument
 
