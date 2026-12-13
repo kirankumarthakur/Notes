@@ -1,0 +1,39 @@
+/* The raised surface shared by popovers and menus. Positioned by useFloatingPosition. */
+
+.floating-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(var(--size-popover-max), calc(100vw - var(--space-4)));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+  animation: floating-panel-enter var(--duration-fast) var(--easing-standard);
+}
+
+/* The panel takes focus only as a fallback; an open panel needs no ring of its own. */
+.floating-panel:focus-visible {
+  outline: none;
+}
+
+.floating-panel[data-side='top'] {
+  animation-name: floating-panel-enter-above;
+}
+
+@keyframes floating-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+}
+
+@keyframes floating-panel-enter-above {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}

@@ -1,0 +1,18 @@
+/*
+ * The bundled text fonts. A text block has to wrap at the same words on every device, or ink
+ * drawn beside a line would end up beside a different one elsewhere; so the document font
+ * (Inter Variable) and the code font (JetBrains Mono Variable) ship with the app instead of
+ * coming from the system. The interface keeps the system font (--font-ui).
+ *
+ * Each import declares one variable-weight family split by unicode-range, so a browser only
+ * downloads the scripts a page actually uses. The families are named by --font-document and
+ * --font-mono in tokens.css.
+ *
+ * The faces use `font-display: swap`: text shows in a fallback until its file has arrived. Code
+ * that measures text for layout must wait for `document.fonts.load(…)` first.
+ */
+
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/inter/wght-italic.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght-italic.css';

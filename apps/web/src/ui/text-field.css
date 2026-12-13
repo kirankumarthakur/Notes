@@ -1,0 +1,15 @@
+.text-field-icon {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.text-field-input-with-icon {
+  padding-inline-start: calc(var(--space-2) * 2 + var(--size-icon));
+}
+
+/* The browser's own clear button of a search field does not follow the theme. */
+.text-field-input::-webkit-search-cancel-button {
+  appearance: none;
+}

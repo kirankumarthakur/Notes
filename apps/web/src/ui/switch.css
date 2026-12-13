@@ -1,0 +1,76 @@
+.switch {
+  --switch-height: calc(var(--space-4) + var(--space-1));
+  --switch-width: calc(var(--switch-height) * 1.8);
+  --switch-inset: calc(var(--space-1) / 2);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-control);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* A settings row: the label fills the row and the switch sits at its end. */
+.switch-row {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+.switch:has(.switch-input:disabled) {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.switch-input {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  margin: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  appearance: none;
+  cursor: inherit;
+  transition: background-color var(--duration-normal) var(--easing-standard);
+}
+
+.switch-input::before {
+  position: absolute;
+  top: var(--switch-inset);
+  left: var(--switch-inset);
+  width: calc(var(--switch-height) - var(--switch-inset) * 2);
+  height: calc(var(--switch-height) - var(--switch-inset) * 2);
+  border-radius: var(--radius-full);
+  background: var(--color-handle);
+  box-shadow: var(--shadow-control);
+  content: '';
+  transition: transform var(--duration-normal) var(--easing-standard);
+}
+
+.switch-input:checked {
+  background: var(--color-accent);
+}
+
+.switch-input:checked::before {
+  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+}
+
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.switch-hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+@media (pointer: coarse) {
+  .switch {
+    --switch-height: calc(var(--space-5) + var(--space-1));
+  }
+}

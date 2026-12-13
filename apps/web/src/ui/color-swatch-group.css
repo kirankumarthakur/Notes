@@ -1,0 +1,31 @@
+.color-swatch-group {
+  display: flex;
+  flex-wrap: wrap;
+  /* Pull the row out by the gap around a dot, so the dots — not their targets — align with text. */
+  margin-inline: calc((var(--space-2) + var(--width-focus-ring)) / -2);
+}
+
+.color-swatch-group-option:has(:focus-visible) {
+  outline: var(--width-focus-ring) solid var(--color-accent);
+  outline-offset: var(--width-focus-ring);
+}
+
+/* The custom colour: a dashed, empty dot until a colour outside the palette is chosen. */
+.color-swatch-group-custom-dot {
+  background: none;
+  box-shadow: none;
+  border: var(--width-hairline) dashed var(--color-text-faint);
+  color: var(--color-text-muted);
+}
+
+.color-swatch-group-custom-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}

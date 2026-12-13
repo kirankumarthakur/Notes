@@ -15,17 +15,24 @@
   --color-surface-sunken: #efede8; /* wells, inputs on a surface */
   --color-surface-hover: rgb(28 27 25 / 6%);
   --color-surface-active: rgb(28 27 25 / 10%);
+  --color-surface-inverse: #2b2a27; /* tooltips: a small dark label in the light theme */
   --color-text: #1c1b19;
   --color-text-muted: #6b6963;
   --color-text-faint: #9c9a93;
+  --color-text-inverse: #f4f3ef; /* text on --color-surface-inverse */
+  --color-text-inverse-muted: #b5b3ac;
   --color-border: rgb(28 27 25 / 12%);
   --color-border-strong: rgb(28 27 25 / 22%);
   --color-accent: #2b4acb;
   --color-accent-hover: #2440b3;
   --color-accent-soft: rgb(43 74 203 / 12%);
   --color-accent-contrast: #ffffff;
-  --color-danger: #c62f2f;
+  --color-handle: #ffffff; /* the part of a switch or slider that moves */
+  --color-danger: #c62f2f; /* danger as text, icon or border */
   --color-danger-soft: rgb(198 47 47 / 12%);
+  --color-danger-solid: #c62f2f; /* danger as a filled surface: the confirming button */
+  --color-danger-solid-hover: #ad2626;
+  --color-danger-contrast: #ffffff; /* text on --color-danger-solid */
   --color-success: #23804a;
   --color-warning: #a8690a;
   --color-selection: rgb(43 74 203 / 22%);
@@ -33,8 +40,13 @@
 
   /* ── Typography ──────────────────────────────────────────────────────── */
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-document: 'Charter', 'Iowan Old Style', 'Source Serif 4', Georgia, serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  /*
+   * The document and code fonts are bundled (fonts.css), not the system's: a text block must
+   * wrap at the same words on every device, so its metrics cannot depend on what is installed.
+   * The fallbacks only show while the bundled files load.
+   */
+  --font-document: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-md: 0.875rem;
@@ -46,6 +58,31 @@
   --weight-medium: 500;
   --weight-semibold: 600;
 
+  /*
+   * ── Document type scale ───────────────────────────────────────────────
+   * What a Markdown text block is set in. These are page units (px), not rem: a page is a
+   * canvas with fixed geometry, so text on it must not follow the reader's interface font size.
+   * Line heights are whole pixels so that lines land on the same grid at every zoom level.
+   */
+  --document-body-size: 16px;
+  --document-body-line-height: 26px;
+  --document-heading-1-size: 28px;
+  --document-heading-1-line-height: 36px;
+  --document-heading-2-size: 22px;
+  --document-heading-2-line-height: 30px;
+  --document-heading-3-size: 18px;
+  --document-heading-3-line-height: 26px;
+  --document-heading-4-size: 16px;
+  --document-heading-4-line-height: 26px;
+  --document-heading-5-size: 14px;
+  --document-heading-5-line-height: 22px;
+  --document-heading-6-size: 13px;
+  --document-heading-6-line-height: 22px;
+  --document-heading-weight: 650;
+  --document-strong-weight: 650;
+  --document-code-size: 14px; /* JetBrains Mono runs wide; 14 px sits level with 16 px Inter */
+  --document-block-gap: 10px; /* between paragraphs, lists and other blocks of one text block */
+
   /* ── Space (4 px grid) ───────────────────────────────────────────────── */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -56,22 +93,40 @@
   --space-7: 3rem;
 
   /* ── Shape ───────────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-full: 999px;
   --shadow-popover: 0 0 0 0.5px var(--color-border), 0 8px 28px rgb(20 20 22 / 14%);
   --shadow-toolbar: 0 0 0 0.5px var(--color-border), 0 2px 10px rgb(20 20 22 / 10%);
+  --shadow-dialog: 0 0 0 0.5px var(--color-border), 0 24px 64px rgb(20 20 22 / 24%);
+  --shadow-control: 0 0 0 0.5px var(--color-border-strong), 0 1px 2px rgb(20 20 22 / 10%);
+  --width-hairline: 1px;
+  --width-focus-ring: 2px;
+  --opacity-disabled: 0.45;
 
   /* ── Size ────────────────────────────────────────────────────────────── */
   --size-control: 2rem; /* default button / input height */
   --size-control-touch: 2.75rem; /* 44 px: minimum comfortable touch target */
+  --size-icon: 1rem; /* 16 px: icons beside text */
+  --size-icon-lg: 1.125rem; /* 18 px: icons that stand alone in a button */
+  --stroke-icon: 1.75;
+  --size-menu-min: 11rem;
+  --size-popover-max: 28rem;
+  --size-tooltip-max: 16rem;
+  --size-toast: 22rem;
+  --size-dialog-sm: 24rem;
+  --size-dialog-md: 32rem;
+  --size-dialog-lg: 44rem;
+  --size-empty-state: 24rem;
   --size-sidebar: 17rem;
   --size-top-bar: 3rem;
 
   /* ── Motion ──────────────────────────────────────────────────────────── */
   --duration-fast: 120ms;
   --duration-normal: 200ms;
+  --duration-spin: 800ms; /* one turn of a spinner */
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* ── Stacking order ──────────────────────────────────────────────────── */
@@ -81,6 +136,7 @@
   --layer-popover: 40;
   --layer-dialog: 50;
   --layer-toast: 60;
+  --layer-tooltip: 70;
 
   color-scheme: light;
 }
@@ -93,23 +149,32 @@
   --color-surface-sunken: #101012;
   --color-surface-hover: rgb(255 255 255 / 7%);
   --color-surface-active: rgb(255 255 255 / 12%);
+  --color-surface-inverse: #3a3a40;
   --color-text: #ececea;
   --color-text-muted: #a3a29c;
   --color-text-faint: #73726d;
+  --color-text-inverse: #f4f3ef;
+  --color-text-inverse-muted: #b3b2ad;
   --color-border: rgb(255 255 255 / 12%);
   --color-border-strong: rgb(255 255 255 / 22%);
   --color-accent: #7d97ff;
   --color-accent-hover: #93a9ff;
   --color-accent-soft: rgb(125 151 255 / 18%);
   --color-accent-contrast: #0e1330;
+  --color-handle: #f4f3ef;
   --color-danger: #ff7b72;
   --color-danger-soft: rgb(255 123 114 / 16%);
+  --color-danger-solid: #c93c33;
+  --color-danger-solid-hover: #d64a40;
+  --color-danger-contrast: #ffffff;
   --color-success: #5ccf8a;
   --color-warning: #e3b04b;
   --color-selection: rgb(125 151 255 / 30%);
   --color-scrim: rgb(0 0 0 / 55%);
   --shadow-popover: 0 0 0 0.5px var(--color-border-strong), 0 8px 28px rgb(0 0 0 / 50%);
   --shadow-toolbar: 0 0 0 0.5px var(--color-border-strong), 0 2px 10px rgb(0 0 0 / 40%);
+  --shadow-dialog: 0 0 0 0.5px var(--color-border-strong), 0 24px 64px rgb(0 0 0 / 60%);
+  --shadow-control: 0 0 0 0.5px var(--color-border-strong), 0 1px 2px rgb(0 0 0 / 40%);
 
   color-scheme: dark;
 }

@@ -1,0 +1,47 @@
+.spinner {
+  --spinner-size: var(--size-icon);
+
+  display: inline-flex;
+  flex: none;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+}
+
+.spinner-lg {
+  --spinner-size: var(--space-5);
+}
+
+.spinner-ring {
+  width: 100%;
+  height: 100%;
+  border: var(--width-focus-ring) solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: var(--radius-full);
+  opacity: 0.8;
+  animation: spinner-turn var(--duration-spin) linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes spinner-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /*
+   * base.css cuts every animation to an instant, which would freeze the ring at an arbitrary
+   * angle. Activity still has to show, so the ring fades in and out slowly instead of turning.
+   * (Both rules are !important; this selector is the more specific.)
+   */
+  .spinner .spinner-ring {
+    animation-name: spinner-pulse;
+    animation-duration: calc(var(--duration-spin) * 2) !important;
+    animation-timing-function: ease-in-out;
+  }
+}

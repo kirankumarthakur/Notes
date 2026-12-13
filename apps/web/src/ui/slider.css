@@ -1,0 +1,115 @@
+.slider {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.slider-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.slider-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.slider-value {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Registered as a length so that script can read the thumb's size in pixels from the computed
+ * style (see the pen handling in slider.tsx) instead of repeating the formula below.
+ */
+@property --slider-thumb-size {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 20px;
+}
+
+.slider-input {
+  --slider-thumb-size: calc(var(--size-control) / 2 + var(--space-1));
+  --slider-track-height: var(--space-1);
+  /* Where the thumb's centre is, so the filled part ends under it at both extremes. */
+  --slider-fill: calc(
+    var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) * var(--slider-fraction, 0)
+  );
+
+  width: 100%;
+  height: var(--size-control);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  /*
+   * A drag that starts on the slider always moves the thumb. Without this a pen or finger
+   * dragging sideways could be taken by the browser as the start of a scroll or a page pan.
+   */
+  touch-action: none;
+}
+
+.slider-input:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.slider-input::-webkit-slider-runnable-track {
+  height: var(--slider-track-height);
+  border-radius: var(--radius-full);
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--slider-fill),
+    var(--color-border-strong) var(--slider-fill)
+  );
+}
+
+.slider-input::-webkit-slider-thumb {
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
+  margin-top: calc((var(--slider-track-height) - var(--slider-thumb-size)) / 2);
+  border-radius: var(--radius-full);
+  background: var(--color-handle);
+  box-shadow: var(--shadow-control);
+  appearance: none;
+}
+
+.slider-input::-moz-range-track {
+  height: var(--slider-track-height);
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+}
+
+.slider-input::-moz-range-progress {
+  height: var(--slider-track-height);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.slider-input::-moz-range-thumb {
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-handle);
+  box-shadow: var(--shadow-control);
+}
+
+/* The ring goes around the thumb, the part that moves, not around the whole track. */
+.slider-input:focus-visible {
+  outline: none;
+}
+
+.slider-input:focus-visible::-webkit-slider-thumb {
+  outline: var(--width-focus-ring) solid var(--color-accent);
+  outline-offset: var(--width-focus-ring);
+}
+
+.slider-input:focus-visible::-moz-range-thumb {
+  outline: var(--width-focus-ring) solid var(--color-accent);
+  outline-offset: var(--width-focus-ring);
+}

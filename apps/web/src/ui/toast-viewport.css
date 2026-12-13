@@ -1,0 +1,23 @@
+.toast-viewport {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  width: min(var(--size-toast), calc(100vw - var(--space-4) * 2));
+  margin: 0 auto;
+  /* Only the toasts themselves take presses; the page between and around them stays reachable. */
+  pointer-events: none;
+}
+
+.toast-viewport:focus-visible {
+  outline: none;
+}
+
+.toast-viewport-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

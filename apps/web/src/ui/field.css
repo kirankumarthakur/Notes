@@ -1,0 +1,87 @@
+/* The label, hint and error around a form control, and the look text controls share. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field-label {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-normal);
+}
+
+.field-hint,
+.field-error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--line-normal);
+}
+
+.field-hint {
+  color: var(--color-text-muted);
+}
+
+.field-error {
+  color: var(--color-danger);
+}
+
+.field-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Text inputs, text areas and selects. */
+.field-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--size-control);
+  padding: 0 var(--space-2);
+  border: var(--width-hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: var(--line-tight);
+  transition: border-color var(--duration-fast) var(--easing-standard);
+}
+
+.field-input::placeholder {
+  color: var(--color-text-faint);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .field-input:hover:not(:disabled, :focus-visible, [aria-invalid='true']) {
+    border-color: var(--color-text-faint);
+  }
+}
+
+/* The ring replaces the border instead of floating outside it: calmer in a dense form. */
+.field-input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: calc(var(--width-hairline) * -1);
+}
+
+.field-input:disabled {
+  opacity: var(--opacity-disabled);
+}
+
+.field-input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.field-input[aria-invalid='true']:focus-visible {
+  outline-color: var(--color-danger);
+}
+
+@media (pointer: coarse) {
+  /* Below 16 px, iOS zooms the page when a text control takes focus. */
+  .field-input {
+    font-size: var(--text-lg);
+  }
+}

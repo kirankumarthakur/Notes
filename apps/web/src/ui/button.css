@@ -1,0 +1,101 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--size-control);
+  height: var(--size-control);
+  padding: 0 var(--space-3);
+  border: var(--width-hairline) solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-tight);
+  white-space: nowrap;
+  /* No double-tap zoom delay: a quick pen or finger tap is a click at once. */
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+/* Icon and label are optically centred when the icon side has slightly less padding. */
+.button:has(> .icon:first-child, > .spinner:first-child) {
+  padding-inline-start: calc(var(--space-3) - var(--space-1) / 2);
+}
+
+.button-primary {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.button-secondary {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+/* A button whose popover or menu is open stays tinted, tying the two together. */
+.button-secondary[aria-expanded='true'] {
+  background: linear-gradient(var(--color-surface-hover), var(--color-surface-hover))
+    var(--color-surface-raised);
+}
+
+.button-secondary:active:not(:disabled, [aria-disabled='true']) {
+  background: linear-gradient(var(--color-surface-active), var(--color-surface-active))
+    var(--color-surface-raised);
+}
+
+.button-ghost {
+  color: var(--color-text);
+}
+
+.button-ghost[aria-expanded='true'] {
+  background: var(--color-surface-hover);
+}
+
+.button-ghost:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-surface-active);
+}
+
+.button-danger {
+  background: var(--color-danger-solid);
+  color: var(--color-danger-contrast);
+}
+
+/*
+ * Hover is decoration, and only where a pointer can actually hover: on a touch screen the state
+ * would stick to the last button tapped.
+ */
+@media (hover: hover) {
+  .button-primary:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--color-accent-hover);
+  }
+
+  /* The hover tints are translucent; layering them keeps the raised surface underneath. */
+  .button-secondary:hover:not(:disabled, [aria-disabled='true'], :active) {
+    background: linear-gradient(var(--color-surface-hover), var(--color-surface-hover))
+      var(--color-surface-raised);
+  }
+
+  .button-ghost:hover:not(:disabled, [aria-disabled='true'], :active) {
+    background: var(--color-surface-hover);
+  }
+
+  .button-danger:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--color-danger-solid-hover);
+  }
+}
+
+.button-primary:focus-visible,
+.button-danger:focus-visible {
+  outline-offset: var(--width-focus-ring);
+}

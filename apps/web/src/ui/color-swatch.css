@@ -1,0 +1,47 @@
+/* The swatch is a full-size target with a smaller dot inside; the gap holds the selection ring. */
+
+.color-swatch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.color-swatch:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.color-swatch-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - var(--space-2) - var(--width-focus-ring));
+  height: calc(100% - var(--space-2) - var(--width-focus-ring));
+  border-radius: var(--radius-full);
+  background: var(--color-swatch-value);
+  /* An edge of its own: a white or near-black ink must not vanish into the surface. */
+  box-shadow: inset 0 0 0 var(--width-hairline) var(--color-border-strong);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+@media (hover: hover) {
+  .color-swatch:hover:not(:disabled) .color-swatch-dot {
+    transform: scale(1.08);
+  }
+}
+
+.color-swatch-selected::after {
+  position: absolute;
+  inset: var(--width-hairline);
+  border: var(--width-focus-ring) solid var(--color-text);
+  border-radius: var(--radius-full);
+  content: '';
+  pointer-events: none;
+}

@@ -1,0 +1,30 @@
+/*
+ * A layer is a zero-sized, fixed stacking context for one overlay. Fixed-position content inside
+ * it is still laid out against the viewport (nothing here creates a containing block), while its
+ * z-index is resolved inside the layer — so an overlay opened from another overlay, which is
+ * portalled into its parent's layer, always paints above the parent.
+ */
+
+.layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.layer-popover {
+  z-index: var(--layer-popover);
+}
+
+.layer-dialog {
+  z-index: var(--layer-dialog);
+}
+
+.layer-toast {
+  z-index: var(--layer-toast);
+}
+
+.layer-tooltip {
+  z-index: var(--layer-tooltip);
+}

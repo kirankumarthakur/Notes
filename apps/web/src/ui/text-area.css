@@ -1,0 +1,12 @@
+.text-area-input {
+  height: auto;
+  min-height: calc(var(--size-control) * 2);
+  padding-block: var(--space-2);
+  line-height: var(--line-normal);
+  resize: vertical;
+}
+
+.text-area-input-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

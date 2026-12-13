@@ -1,0 +1,69 @@
+.segmented-control {
+  --segmented-control-inset: calc(var(--space-1) / 2);
+
+  display: inline-flex;
+  flex: none;
+  height: var(--size-control);
+  padding: var(--segmented-control-inset);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  box-shadow: inset 0 0 0 var(--width-hairline) var(--color-border);
+  user-select: none;
+}
+
+.segmented-control-full-width {
+  display: flex;
+}
+
+.segmented-control-option {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segmented-control-segment {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: calc(var(--size-control) - var(--segmented-control-inset) * 2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard);
+}
+
+.segmented-control-segment-icon-only {
+  padding: 0;
+}
+
+@media (hover: hover) {
+  .segmented-control-option:hover .segmented-control-segment {
+    color: var(--color-text);
+  }
+}
+
+.segmented-control-input:checked + .segmented-control-segment {
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-control);
+  color: var(--color-text);
+}
+
+.segmented-control-input:focus-visible + .segmented-control-segment {
+  outline: var(--width-focus-ring) solid var(--color-accent);
+  outline-offset: var(--width-focus-ring);
+}
+
+.segmented-control-input:disabled + .segmented-control-segment {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
