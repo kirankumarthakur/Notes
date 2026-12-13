@@ -1,0 +1,122 @@
+/*
+ * Design tokens. Components use these semantic variables and never a raw colour or size, so a
+ * theme is a different set of values for the same names.
+ *
+ * Naming: --<category>-<role>[-<variant>]. Colours are named for what they are used for
+ * (surface, text, border), not for what they look like.
+ */
+
+:root {
+  /* ── Colour: light theme ─────────────────────────────────────────────── */
+  --color-canvas: #ffffff; /* the page itself */
+  --color-canvas-rule: #dfe6f1; /* ruled / grid / dot paper lines */
+  --color-surface: #f7f6f3; /* app chrome behind the page: sidebar, bars */
+  --color-surface-raised: #ffffff; /* popovers, toolbars floating over the page */
+  --color-surface-sunken: #efede8; /* wells, inputs on a surface */
+  --color-surface-hover: rgb(28 27 25 / 6%);
+  --color-surface-active: rgb(28 27 25 / 10%);
+  --color-text: #1c1b19;
+  --color-text-muted: #6b6963;
+  --color-text-faint: #9c9a93;
+  --color-border: rgb(28 27 25 / 12%);
+  --color-border-strong: rgb(28 27 25 / 22%);
+  --color-accent: #2b4acb;
+  --color-accent-hover: #2440b3;
+  --color-accent-soft: rgb(43 74 203 / 12%);
+  --color-accent-contrast: #ffffff;
+  --color-danger: #c62f2f;
+  --color-danger-soft: rgb(198 47 47 / 12%);
+  --color-success: #23804a;
+  --color-warning: #a8690a;
+  --color-selection: rgb(43 74 203 / 22%);
+  --color-scrim: rgb(20 20 22 / 32%);
+
+  /* ── Typography ──────────────────────────────────────────────────────── */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-document: 'Charter', 'Iowan Old Style', 'Source Serif 4', Georgia, serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --line-tight: 1.25;
+  --line-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ── Space (4 px grid) ───────────────────────────────────────────────── */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* ── Shape ───────────────────────────────────────────────────────────── */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --shadow-popover: 0 0 0 0.5px var(--color-border), 0 8px 28px rgb(20 20 22 / 14%);
+  --shadow-toolbar: 0 0 0 0.5px var(--color-border), 0 2px 10px rgb(20 20 22 / 10%);
+
+  /* ── Size ────────────────────────────────────────────────────────────── */
+  --size-control: 2rem; /* default button / input height */
+  --size-control-touch: 2.75rem; /* 44 px: minimum comfortable touch target */
+  --size-sidebar: 17rem;
+  --size-top-bar: 3rem;
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Stacking order ──────────────────────────────────────────────────── */
+  --layer-page-chrome: 10;
+  --layer-toolbar: 20;
+  --layer-sidebar: 30;
+  --layer-popover: 40;
+  --layer-dialog: 50;
+  --layer-toast: 60;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --color-canvas: #1e1e21;
+  --color-canvas-rule: #2f3440;
+  --color-surface: #161618;
+  --color-surface-raised: #26262a;
+  --color-surface-sunken: #101012;
+  --color-surface-hover: rgb(255 255 255 / 7%);
+  --color-surface-active: rgb(255 255 255 / 12%);
+  --color-text: #ececea;
+  --color-text-muted: #a3a29c;
+  --color-text-faint: #73726d;
+  --color-border: rgb(255 255 255 / 12%);
+  --color-border-strong: rgb(255 255 255 / 22%);
+  --color-accent: #7d97ff;
+  --color-accent-hover: #93a9ff;
+  --color-accent-soft: rgb(125 151 255 / 18%);
+  --color-accent-contrast: #0e1330;
+  --color-danger: #ff7b72;
+  --color-danger-soft: rgb(255 123 114 / 16%);
+  --color-success: #5ccf8a;
+  --color-warning: #e3b04b;
+  --color-selection: rgb(125 151 255 / 30%);
+  --color-scrim: rgb(0 0 0 / 55%);
+  --shadow-popover: 0 0 0 0.5px var(--color-border-strong), 0 8px 28px rgb(0 0 0 / 50%);
+  --shadow-toolbar: 0 0 0 0.5px var(--color-border-strong), 0 2px 10px rgb(0 0 0 / 40%);
+
+  color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    /* Fingers and pens need bigger targets than a mouse pointer. */
+    --size-control: var(--size-control-touch);
+  }
+}
