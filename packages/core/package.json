@@ -5,7 +5,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./yjs-binding": "./src/yjs-binding.ts"
   },
   "dependencies": {
     "fractional-indexing": "^3.2.0",

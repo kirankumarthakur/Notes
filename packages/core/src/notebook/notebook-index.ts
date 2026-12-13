@@ -1,5 +1,5 @@
 import type { NodeId, PageId } from '../ids';
-import type { PaperStyle } from '../page/page-document';
+import type { MathSyntax, PaperStyle } from '../page/page-document';
 import type {
   ChangeOrigin,
   ReplicatedDocument,
@@ -8,24 +8,27 @@ import type {
 
 export type NodeKind = 'section' | 'page';
 
-/** Which typesetter interprets `$…$` and `$$…$$` in Markdown. Typst fences always use Typst. */
-export type MathSyntax = 'latex' | 'typst';
-
-export const INDEX_SCHEMA_VERSION = 1;
-
 export interface NotebookSettings {
   readonly name: string;
+  /** Paper style given to new pages. */
   readonly defaultPaper: PaperStyle;
-  readonly mathSyntax: MathSyntax;
+  /** Math syntax stamped on new text blocks. */
+  readonly defaultMathSyntax: MathSyntax;
+  /** KaTeX macro definitions available to every LaTeX formula in the notebook, as TeX source. */
+  readonly latexMacros: string;
+  /** Typst source prepended to every Typst fragment in the notebook (`#let`, `#import`, `#set`). */
+  readonly typstPreamble: string;
 }
 
 export const DEFAULT_NOTEBOOK_SETTINGS: NotebookSettings = {
   name: 'Notebook',
   defaultPaper: 'blank',
-  mathSyntax: 'latex',
+  defaultMathSyntax: 'latex',
+  latexMacros: '',
+  typstPreamble: '',
 };
 
-/** A section or page as stored. */
+/** A section or page as stored. Tombstoned nodes are never returned. */
 export interface IndexNode {
   readonly id: NodeId;
   readonly kind: NodeKind;
@@ -77,10 +80,17 @@ export interface NotebookIndex extends ReplicatedDocument {
   // ── Reading ────────────────────────────────────────────────────────────────────────────────
   getSettings(): NotebookSettings;
   getNode(id: NodeId): IndexNode | undefined;
-  /** The repaired tree. Recomputed lazily and cached until the next change. */
+  /** The repaired tree. The same object is returned until the index next changes. */
   getTree(): NotebookTree;
-  /** Every non-trashed page in tree order (depth first). */
-  listPages(): IndexNode[];
+  /** Every non-trashed page in tree order (depth first). Stable until the next change. */
+  listPages(): readonly IndexNode[];
+  /** True for any id that has, or ever had, a node — including tombstoned ones. */
+  isKnownNode(id: NodeId): boolean;
+  /**
+   * Pages deleted for good. Their directories may be removed by any store and are never synced
+   * (format specification §4.2).
+   */
+  listDeletedPageIds(): readonly PageId[];
 
   // ── Writing ────────────────────────────────────────────────────────────────────────────────
   updateSettings(settings: Partial<NotebookSettings>): void;
@@ -88,13 +98,17 @@ export interface NotebookIndex extends ReplicatedDocument {
   createPage(title: string, placement?: NodePlacement): PageId;
   renameNode(id: NodeId, title: string): void;
   /**
-   * Moves a node. A move that would put a section inside its own descendant is rejected.
-   * @throws RangeError for such a move, or when the new parent is a page.
+   * Moves a node.
+   * @throws RangeError if the move would put a section inside its own descendant, or the new
+   * parent is a page.
    */
   moveNode(id: NodeId, placement: NodePlacement): void;
   trashNode(id: NodeId): void;
   restoreNode(id: NodeId): void;
-  /** Removes the node and its whole subtree from the index. Page files are cleaned up separately. */
+  /**
+   * Deletes a trashed node and its whole subtree for good by tombstoning them.
+   * @throws RangeError if the node is not in the trash.
+   */
   deleteNodePermanently(id: NodeId): void;
 
   // ── Observing ──────────────────────────────────────────────────────────────────────────────

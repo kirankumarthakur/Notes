@@ -38,7 +38,8 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
   {
-    // Layering: lower layers must never import upper ones. See docs/architecture/01-high-level-design.md.
+    // Layering: lower layers must never import upper ones, and Yjs is confined to core and the
+    // editor. See docs/architecture/01-high-level-design.md §5.
     files: ['packages/core/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: ['@inkleaf/*', 'react', 'react-dom'] }],
@@ -54,17 +55,22 @@ export default tseslint.config(
             '@inkleaf/sync',
             '@inkleaf/ink',
             '@inkleaf/markdown',
+            '@inkleaf/editor',
             '@inkleaf/web',
+            '@inkleaf/core/yjs-binding',
             'react',
             'react-dom',
             'yjs',
+            'y-*',
+            'lib0',
+            'lib0/*',
           ],
         },
       ],
     },
   },
   {
-    files: ['packages/sync/**/*.ts'],
+    files: ['packages/sync/**/*.ts', 'apps/sync-server/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -72,10 +78,15 @@ export default tseslint.config(
           patterns: [
             '@inkleaf/ink',
             '@inkleaf/markdown',
+            '@inkleaf/editor',
             '@inkleaf/web',
+            '@inkleaf/core/yjs-binding',
             'react',
             'react-dom',
             'yjs',
+            'y-*',
+            'lib0',
+            'lib0/*',
           ],
         },
       ],
@@ -91,10 +102,15 @@ export default tseslint.config(
             '@inkleaf/storage',
             '@inkleaf/sync',
             '@inkleaf/markdown',
+            '@inkleaf/editor',
             '@inkleaf/web',
+            '@inkleaf/core/yjs-binding',
             'react',
             'react-dom',
             'yjs',
+            'y-*',
+            'lib0',
+            'lib0/*',
           ],
         },
       ],
@@ -103,7 +119,37 @@ export default tseslint.config(
   {
     files: ['packages/markdown/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['@inkleaf/*', 'react', 'react-dom', 'yjs'] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['@inkleaf/*', 'react', 'react-dom', 'yjs', 'y-*', 'lib0', 'lib0/*'] },
+      ],
+    },
+  },
+  {
+    files: ['packages/editor/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@inkleaf/storage',
+            '@inkleaf/sync',
+            '@inkleaf/ink',
+            '@inkleaf/web',
+            'react',
+            'react-dom',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['@inkleaf/core/yjs-binding', 'yjs', 'y-*', 'lib0', 'lib0/*'] },
+      ],
     },
   },
 );

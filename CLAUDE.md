@@ -22,8 +22,9 @@ genuinely needs a new dependency, add it with
 
 ## Layering (enforced by ESLint and project references)
 
-`core` ← `storage` ← `sync`; `core` ← `ink`; `markdown` stands alone; `apps/*` may use everything.
-Only `@inkleaf/core` and the text-editor binding in `apps/web` import `yjs`. Only `apps/web`
+`core` ← `storage` ← `sync`; `core` ← `ink`; `markdown` stands alone; `core` + `markdown` ←
+`editor`; `apps/*` may use every package. Yjs is imported only by `@inkleaf/core` and
+`@inkleaf/editor` (through `@inkleaf/core/yjs-binding`) — never by `apps/web`. Only `apps/web`
 imports React. Packages are consumed as TypeScript source (`exports` → `src/index.ts`); export a
 package's public API from its `src/index.ts` and nothing else.
 
@@ -58,5 +59,9 @@ package's public API from its `src/index.ts` and nothing else.
   mocks, for ports.
 - Do not change a file under another package's `src/` to make your own compile. If a contract in
   another package is wrong or insufficient, say so in your report.
+- Lifecycle: `close()` is asynchronous and flushes; `destroy()` is synchronous and only releases.
+- While several packages are being built at once, check only your own:
+  `npx tsc -b packages/<name>`, `npx eslint packages/<name>`, `npx vitest run packages/<name>`,
+  `npx prettier --write packages/<name>`. Failures in someone else's package are theirs.
 - Do not run `git add`, `git commit` or any other command that changes git state; the orchestrator
   commits.

@@ -10,13 +10,13 @@ import type { Affine, Point, Rect } from '@inkleaf/core';
  */
 export interface Viewport {
   /** Page-space point shown at the surface's top-left corner. */
-  readonly originX: number;
-  readonly originY: number;
+  readonly pageOriginX: number;
+  readonly pageOriginY: number;
   /** Surface pixels per page unit. 1 is 100 %. */
   readonly zoom: number;
   /** Surface size in CSS pixels. */
-  readonly width: number;
-  readonly height: number;
+  readonly surfaceWidth: number;
+  readonly surfaceHeight: number;
 }
 
 export const MIN_ZOOM = 0.1;
@@ -28,25 +28,25 @@ export function clampZoom(zoom: number): number {
 
 export function pageToSurface(viewport: Viewport, point: Point): Point {
   return {
-    x: (point.x - viewport.originX) * viewport.zoom,
-    y: (point.y - viewport.originY) * viewport.zoom,
+    x: (point.x - viewport.pageOriginX) * viewport.zoom,
+    y: (point.y - viewport.pageOriginY) * viewport.zoom,
   };
 }
 
 export function surfaceToPage(viewport: Viewport, point: Point): Point {
   return {
-    x: point.x / viewport.zoom + viewport.originX,
-    y: point.y / viewport.zoom + viewport.originY,
+    x: point.x / viewport.zoom + viewport.pageOriginX,
+    y: point.y / viewport.zoom + viewport.pageOriginY,
   };
 }
 
 /** The part of the page currently visible. */
 export function visiblePageRect(viewport: Viewport): Rect {
   return {
-    x: viewport.originX,
-    y: viewport.originY,
-    width: viewport.width / viewport.zoom,
-    height: viewport.height / viewport.zoom,
+    x: viewport.pageOriginX,
+    y: viewport.pageOriginY,
+    width: viewport.surfaceWidth / viewport.zoom,
+    height: viewport.surfaceHeight / viewport.zoom,
   };
 }
 
@@ -57,17 +57,21 @@ export function viewportAffine(viewport: Viewport): Affine {
     0,
     0,
     viewport.zoom,
-    -viewport.originX * viewport.zoom,
-    -viewport.originY * viewport.zoom,
+    -viewport.pageOriginX * viewport.zoom,
+    -viewport.pageOriginY * viewport.zoom,
   ];
 }
 
 /** Pans by a distance given in surface pixels (dragging right moves the page right). */
-export function panViewport(viewport: Viewport, surfaceDx: number, surfaceDy: number): Viewport {
+export function panViewport(
+  viewport: Viewport,
+  surfaceDeltaX: number,
+  surfaceDeltaY: number,
+): Viewport {
   return {
     ...viewport,
-    originX: viewport.originX - surfaceDx / viewport.zoom,
-    originY: viewport.originY - surfaceDy / viewport.zoom,
+    pageOriginX: viewport.pageOriginX - surfaceDeltaX / viewport.zoom,
+    pageOriginY: viewport.pageOriginY - surfaceDeltaY / viewport.zoom,
   };
 }
 
@@ -78,11 +82,15 @@ export function zoomViewportAt(viewport: Viewport, zoom: number, surfaceAnchor: 
   return {
     ...viewport,
     zoom: nextZoom,
-    originX: anchorOnPage.x - surfaceAnchor.x / nextZoom,
-    originY: anchorOnPage.y - surfaceAnchor.y / nextZoom,
+    pageOriginX: anchorOnPage.x - surfaceAnchor.x / nextZoom,
+    pageOriginY: anchorOnPage.y - surfaceAnchor.y / nextZoom,
   };
 }
 
-export function resizeViewport(viewport: Viewport, width: number, height: number): Viewport {
-  return { ...viewport, width, height };
+export function resizeViewport(
+  viewport: Viewport,
+  surfaceWidth: number,
+  surfaceHeight: number,
+): Viewport {
+  return { ...viewport, surfaceWidth, surfaceHeight };
 }

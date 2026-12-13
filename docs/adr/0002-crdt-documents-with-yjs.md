@@ -18,7 +18,8 @@ derive the state.
 
 - Merging becomes a non-event: read every replica's updates in any order.
 - One mechanism covers text (a sequence CRDT), strokes and elements (maps), and structure.
-- One `UndoManager` gives a single undo history across ink and text, scoped to local changes.
+- One `UndoManager` gives a single undo history across ink and text, scoped to local changes,
+  with every stroke its own step.
 - The same updates can later flow over a WebSocket for live collaboration with no format change.
 - Yjs is mature, compact on the wire, and garbage-collects deleted content.
 
@@ -26,8 +27,10 @@ derive the state.
 
 - The primary store is binary, not Markdown files. Mitigated by a documented open format and
   Markdown export; a Markdown mirror can be generated per page.
-- Yjs is a hard dependency of the format. Contained by confining it to `@inkleaf/core` behind the
-  `PageDocument` / `NotebookIndex` interfaces.
+- Yjs is a hard dependency of the format. Contained by confining it to `@inkleaf/core` (behind
+  the `PageDocument` / `NotebookIndex` interfaces) and the editor's text binding.
+- A concurrent delete and edit of the same element resolves to deleted.
+- No page history: garbage collection and compaction discard it.
 - Tombstones for deleted text accumulate; compaction (format §5) bounds the file size.
 
 ## Alternatives rejected

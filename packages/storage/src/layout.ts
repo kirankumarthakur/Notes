@@ -9,56 +9,88 @@ export const MANIFEST_PATH = 'inkleaf.json';
 export const INDEX_DIRECTORY = 'index';
 export const PAGES_DIRECTORY = 'pages';
 export const ASSETS_DIRECTORY = 'assets';
-export const SEGMENT_EXTENSION = '.ilog';
-export const DELETION_MARKER_EXTENSION = '.gone';
+
+/** A segment written incrementally by one session. */
+export const LOG_SEGMENT_EXTENSION = '.ilog';
+/** A compaction result that supersedes older segments. */
+export const SNAPSHOT_SEGMENT_EXTENSION = '.isnap';
+
+export type SegmentKind = 'log' | 'snapshot';
 
 const SEGMENT_NUMBER_DIGITS = 6;
-const SEGMENT_FILE_NAME = /^([0-9a-hjkmnp-tv-z]{16})-(\d{6,})\.ilog$/;
-const DELETION_MARKER_FILE_NAME = /^([0-9a-hjkmnp-tv-z]{16})\.gone$/;
+export const SEGMENT_NONCE_LENGTH = 8;
+const ID = '[0-9a-hjkmnp-tv-z]{16}';
+const NONCE = `[0-9a-hjkmnp-tv-z]{${SEGMENT_NONCE_LENGTH}}`;
+const SEGMENT_FILE_NAME = new RegExp(`^(${ID})-(\\d{6,})-(${NONCE})\\.(ilog|isnap)$`);
+const PAGE_FILE_PATH = new RegExp(`^${PAGES_DIRECTORY}/(${ID})/`);
+const ASSET_FILE_PATH = new RegExp(`^${ASSETS_DIRECTORY}/([0-9a-f]{2})/([0-9a-f]{64})$`);
 
 export function pageDirectory(pageId: PageId): string {
   return `${PAGES_DIRECTORY}/${pageId}`;
 }
 
-export function segmentFileName(replicaId: ReplicaId, segmentNumber: number): string {
-  return `${replicaId}-${String(segmentNumber).padStart(SEGMENT_NUMBER_DIGITS, '0')}${SEGMENT_EXTENSION}`;
-}
-
-export function deletionMarkerFileName(replicaId: ReplicaId): string {
-  return `${replicaId}${DELETION_MARKER_EXTENSION}`;
-}
-
 export interface SegmentFileName {
   readonly replicaId: ReplicaId;
+  /** Orders one replica's segments of a document; not unique on its own. */
   readonly segmentNumber: number;
+  /** Random per file: what makes the path impossible to create twice. */
+  readonly nonce: string;
+  readonly kind: SegmentKind;
 }
 
-/** Parses `<replicaId>-<number>.ilog`; `null` for anything else. */
+export function formatSegmentFileName(name: SegmentFileName): string {
+  const number = String(name.segmentNumber).padStart(SEGMENT_NUMBER_DIGITS, '0');
+  const extension = name.kind === 'log' ? LOG_SEGMENT_EXTENSION : SNAPSHOT_SEGMENT_EXTENSION;
+  return `${name.replicaId}-${number}-${name.nonce}${extension}`;
+}
+
+/** Parses a segment file name; `null` for anything else. */
 export function parseSegmentFileName(fileName: string): SegmentFileName | null {
   const match = SEGMENT_FILE_NAME.exec(fileName);
   if (match === null) {
     return null;
   }
-  return { replicaId: match[1] as ReplicaId, segmentNumber: Number(match[2]) };
-}
-
-/** Parses `<replicaId>.gone`; `null` for anything else. */
-export function parseDeletionMarkerFileName(fileName: string): ReplicaId | null {
-  const match = DELETION_MARKER_FILE_NAME.exec(fileName);
-  return match === null ? null : (match[1] as ReplicaId);
+  return {
+    replicaId: match[1] as ReplicaId,
+    segmentNumber: Number(match[2]),
+    nonce: match[3] as string,
+    kind: match[4] === 'ilog' ? 'log' : 'snapshot',
+  };
 }
 
 export function assetPath(hash: AssetHash): string {
   return `${ASSETS_DIRECTORY}/${hash.slice(0, 2)}/${hash}`;
 }
 
-/**
- * The replica allowed to write a path, or `null` for paths nobody owns (the manifest and
- * assets, which are written once and never modified).
- */
-export function ownerOfPath(path: string): ReplicaId | null {
-  const fileName = path.slice(path.lastIndexOf('/') + 1);
-  return parseSegmentFileName(fileName)?.replicaId ?? parseDeletionMarkerFileName(fileName);
+/** What a path inside a notebook is, as far as storage and sync care. */
+export type NotebookPathKind =
+  | { readonly kind: 'manifest' }
+  | { readonly kind: 'segment'; readonly directory: string; readonly name: SegmentFileName }
+  | { readonly kind: 'asset'; readonly hash: AssetHash }
+  /** Not part of the format: left alone and never transferred. */
+  | { readonly kind: 'unknown' };
+
+export function classifyPath(path: string): NotebookPathKind {
+  if (path === MANIFEST_PATH) {
+    return { kind: 'manifest' };
+  }
+  const assetMatch = ASSET_FILE_PATH.exec(path);
+  if (assetMatch !== null && (assetMatch[2] as string).startsWith(assetMatch[1] as string)) {
+    return { kind: 'asset', hash: assetMatch[2] as AssetHash };
+  }
+  const directory = directoryOfPath(path);
+  const isDocumentDirectory = directory === INDEX_DIRECTORY || PAGE_FILE_PATH.test(`${directory}/`);
+  const name = parseSegmentFileName(fileNameOfPath(path));
+  if (isDocumentDirectory && name !== null) {
+    return { kind: 'segment', directory, name };
+  }
+  return { kind: 'unknown' };
+}
+
+/** The page a path belongs to, or `null` if it is not under `pages/<pageId>/`. */
+export function pageIdOfPath(path: string): PageId | null {
+  const match = PAGE_FILE_PATH.exec(path);
+  return match === null ? null : (match[1] as PageId);
 }
 
 export function fileNameOfPath(path: string): string {

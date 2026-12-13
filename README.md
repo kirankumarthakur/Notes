@@ -4,9 +4,11 @@ A local-first notebook where a pen is a first-class citizen.
 
 - **Write** in Markdown, with LaTeX (KaTeX) and Typst math typeset as you type.
 - **Draw** anywhere on the page with a pressure-sensitive pen: highlighter under text, ink over
-  it, precise erasing, lasso, shapes that snap, and a single undo history for ink and text.
+  it, precise non-destructive erasing, lasso, shapes that snap, and a single undo history for ink
+  and text.
 - **Sync** through any folder-sync service or a tiny self-hosted server. Editing a huge notebook
-  uploads kilobytes: every file has one writer, only grows, and is capped at about 128 KiB.
+  uploads kilobytes: every file has a unique name and one writer, only grows, and is capped at
+  about 128 KiB.
 - **Merge** without conflicts. Pages are CRDT documents; two devices editing the same page offline
   both keep their work.
 
@@ -38,7 +40,8 @@ packages/core       domain model: ids, strokes, page and notebook documents (the
 packages/storage    segment logs, file-system adapters, assets
 packages/sync       file-set reconciliation with a remote store
 packages/ink        pen input, stroke geometry, rendering, tools
-packages/markdown   Markdown, LaTeX and Typst rendering
+packages/markdown   math scanning, LaTeX and Typst typesetting, HTML export
+packages/editor     live-preview Markdown editor for text blocks
 apps/web            the application (React PWA)
 apps/sync-server    optional self-hosted sync server
 ```

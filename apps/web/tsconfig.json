@@ -10,10 +10,23 @@
   },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"],
   "references": [
-    { "path": "../../packages/core" },
-    { "path": "../../packages/storage" },
-    { "path": "../../packages/sync" },
-    { "path": "../../packages/ink" },
-    { "path": "../../packages/markdown" }
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/storage"
+    },
+    {
+      "path": "../../packages/sync"
+    },
+    {
+      "path": "../../packages/ink"
+    },
+    {
+      "path": "../../packages/markdown"
+    },
+    {
+      "path": "../../packages/editor"
+    }
   ]
 }

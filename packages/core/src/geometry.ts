@@ -79,8 +79,8 @@ export function applyAffine(transform: Affine, point: Point): Point {
   };
 }
 
-export function translationAffine(dx: number, dy: number): Affine {
-  return [1, 0, 0, 1, dx, dy];
+export function translationAffine(deltaX: number, deltaY: number): Affine {
+  return [1, 0, 0, 1, deltaX, deltaY];
 }
 
 /** Scales by (`scaleX`, `scaleY`) keeping `origin` fixed. */
@@ -208,4 +208,22 @@ export function transformRect(transform: Affine, rect: Rect): Rect {
 
 export function distanceBetween(first: Point, second: Point): number {
   return Math.hypot(first.x - second.x, first.y - second.y);
+}
+
+/**
+ * True when the transform preserves shape: translation, rotation, uniform scale and mirroring.
+ * Hit tests may then run in a stroke's local space with the query radius divided by the scale.
+ */
+export function isSimilarityAffine(transform: Affine, tolerance = 1e-6): boolean {
+  const [a, b, c, d] = transform;
+  const firstLengthSquared = a * a + b * b;
+  const secondLengthSquared = c * c + d * d;
+  const scaleSquared = Math.max(firstLengthSquared, secondLengthSquared);
+  if (scaleSquared === 0) {
+    return false;
+  }
+  const lengthsMatch =
+    Math.abs(firstLengthSquared - secondLengthSquared) <= tolerance * scaleSquared;
+  const axesPerpendicular = Math.abs(a * c + b * d) <= tolerance * scaleSquared;
+  return lengthsMatch && axesPerpendicular;
 }

@@ -21,16 +21,19 @@ without changing them.
   platform from one code path. A GPUI application does not run on iPadOS or Android.
 - **The ecosystem we need exists here.** CodeMirror, KaTeX, Typst-in-WASM and Yjs are the
   strongest implementations of their kind in any language.
-- **Verifiability.** The whole product, including pen input, can be driven end to end in headless
-  Chromium in CI.
+- **Verifiability.** The whole product, including pen input, can be driven end to end in
+  Chromium in CI. WebKit on iPadOS and vendor pens are covered by a manual device matrix.
 
 ## Costs accepted
 
-- Ink latency is bounded by the browser's compositor. Mitigated with a desynchronised live canvas
-  and predicted points; a native ink layer can replace `LiveStrokeLayer` behind the same interface
-  if a shell is added.
-- A browser cannot open an arbitrary folder on iPadOS. Mitigated by the IndexedDB adapter plus
-  Inkleaf sync; the format is identical.
+- Ink latency is bounded by the browser's compositor. Mitigated by painting the wet stroke
+  synchronously in the input handler with predicted points, and a desynchronised canvas where the
+  browser has one (Chromium; Safari does not). A native ink layer can replace `WetInkLayer` behind
+  the same interface if a shell is added.
+- Apple Pencil gestures (double-tap, squeeze) are not exposed to web pages; an on-screen tool
+  swap stands in for them.
+- A browser cannot open an arbitrary folder on iPadOS, and may evict site storage. Mitigated by
+  the IndexedDB adapter plus Inkleaf sync, and by the measures in ADR 0007.
 
 ## Alternatives rejected
 

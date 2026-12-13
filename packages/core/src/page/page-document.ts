@@ -1,4 +1,3 @@
-import type * as Y from 'yjs';
 import type { Affine } from '../geometry';
 import type { AssetHash, ElementId, PageId } from '../ids';
 import type {
@@ -6,26 +5,37 @@ import type {
   ReplicatedDocument,
   Unsubscribe,
 } from '../replication/replicated-document';
-import type { StrokeSamples, StrokeStyle } from '../stroke/stroke';
+import type {
+  CutInterval,
+  Stroke,
+  StrokeInput,
+  StrokeSamples,
+  StrokeStyle,
+} from '../stroke/stroke';
 
 export type PaperStyle = 'blank' | 'ruled' | 'grid' | 'dots';
 
 export const PAPER_STYLES: readonly PaperStyle[] = ['blank', 'ruled', 'grid', 'dots'];
+export const DEFAULT_PAPER_STYLE: PaperStyle = 'blank';
 
-export const PAGE_SCHEMA_VERSION = 1;
+/** Which typesetter interprets `$…$` and `$$…$$` in a text block. */
+export type MathSyntax = 'latex' | 'typst';
+
+export const MATH_SYNTAXES: readonly MathSyntax[] = ['latex', 'typst'];
 
 interface ElementBase {
   readonly id: ElementId;
-  /** Fractional-index key. Elements paint in ascending `(z, id)` order within their layer. */
-  readonly z: string;
+  /**
+   * Fractional-index key. Elements paint in ascending `(order, id)` order within their layer;
+   * the layers themselves are fixed (images, under-text ink, text, over-text ink).
+   */
+  readonly order: string;
 }
 
-export interface StrokeElement extends ElementBase {
+export interface StrokeElement extends ElementBase, Stroke {
   readonly kind: 'stroke';
-  readonly style: StrokeStyle;
-  /** Decoded once and cached; the same object is returned until the stroke is removed. */
-  readonly samples: StrokeSamples;
-  readonly transform: Affine | null;
+  /** Epoch milliseconds of the stroke's first sample. */
+  readonly startedAt: number;
 }
 
 export interface TextBlockElement extends ElementBase {
@@ -34,6 +44,8 @@ export interface TextBlockElement extends ElementBase {
   readonly y: number;
   /** Wrapping width in page units. Height is a layout result and is not stored. */
   readonly width: number;
+  /** Stamped when the block is created; never reinterpreted by a later settings change. */
+  readonly mathSyntax: MathSyntax;
 }
 
 export interface ImageElement extends ElementBase {
@@ -42,8 +54,10 @@ export interface ImageElement extends ElementBase {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  readonly asset: AssetHash;
+  readonly assetHash: AssetHash;
   readonly mime: string;
+  /** A locked image is a background: tools neither select, erase nor move it. */
+  readonly isLocked: boolean;
 }
 
 /** An immutable snapshot of one element. A changed element yields a new snapshot object. */
@@ -53,6 +67,9 @@ export type ElementKind = PageElement['kind'];
 export interface NewStroke {
   readonly style: StrokeStyle;
   readonly samples: StrokeSamples;
+  readonly input: StrokeInput;
+  /** Epoch milliseconds of the first sample. */
+  readonly startedAt: number;
   readonly transform?: Affine | null;
 }
 
@@ -60,6 +77,7 @@ export interface NewTextBlock {
   readonly x: number;
   readonly y: number;
   readonly width: number;
+  readonly mathSyntax: MathSyntax;
   /** Initial Markdown source. */
   readonly markdown?: string;
 }
@@ -69,15 +87,20 @@ export interface NewImage {
   readonly y: number;
   readonly width: number;
   readonly height: number;
-  readonly asset: AssetHash;
+  readonly assetHash: AssetHash;
   readonly mime: string;
+  readonly isLocked?: boolean;
 }
 
-/** What one transaction changed. Ids appear in at most one of `added`/`updated`/`removed`. */
+/** What one transaction changed. An id appears in at most one of `added`/`updated`/`removed`. */
 export interface PageChange {
   readonly origin: ChangeOrigin;
+  /**
+   * New elements — including one an undo brought back. A re-created text block has a new text
+   * body, so an editor bound to the old one must re-bind.
+   */
   readonly added: readonly ElementId[];
-  /** Elements whose own properties changed (style, transform, frame, z). */
+  /** Elements whose own properties changed (style, transform, cuts, frame, order). */
   readonly updated: readonly ElementId[];
   readonly removed: readonly ElementId[];
   /** Text blocks whose Markdown body changed. */
@@ -85,31 +108,32 @@ export interface PageChange {
   readonly paperChanged: boolean;
 }
 
-/**
- * One page: a set of elements on a freeform canvas, backed by a CRDT.
- *
- * Every mutating method is one undoable transaction unless called inside {@link transact}, which
- * groups several into one. Methods that take ids ignore ids that do not exist (the element may
- * have been removed concurrently by another replica).
- */
-export interface PageDocument extends ReplicatedDocument {
+/** Read access to a page, and notification of changes. */
+export interface PageReader {
   readonly pageId: PageId;
-
-  // ── Reading ────────────────────────────────────────────────────────────────────────────────
   getElement(id: ElementId): PageElement | undefined;
-  /** Every element, in paint order `(z, id)`. */
-  listElements(): PageElement[];
+  /**
+   * Every element in paint order `(order, id)`. The same array instance is returned until the
+   * page next changes, so it can back `useSyncExternalStore`.
+   */
+  listElements(): readonly PageElement[];
   readonly elementCount: number;
   getPaper(): PaperStyle;
   /** The Markdown source of a text block, or `undefined` if there is no such block. */
-  getTextMarkdown(id: ElementId): string | undefined;
-  /**
-   * The live CRDT text of a text block, for binding an editor. This is the one place the CRDT
-   * library shows through the interface.
-   */
-  getTextBody(id: ElementId): Y.Text | undefined;
+  getTextBlockMarkdown(id: ElementId): string | undefined;
+  onChange(listener: (change: PageChange) => void): Unsubscribe;
+}
 
-  // ── Writing ────────────────────────────────────────────────────────────────────────────────
+/**
+ * Write access to a page.
+ *
+ * Every method is exactly one undo step — strokes drawn in quick succession never merge — unless
+ * called inside {@link PageEditor.transact}, which groups several into one. Methods that take ids
+ * ignore ids that do not exist: the element may have been removed concurrently by another
+ * replica. Invalid arguments (non-finite numbers, non-positive sizes, a malformed colour) throw
+ * `RangeError`.
+ */
+export interface PageEditor {
   /** Runs `mutate` as a single transaction: one change event, one undo step, one update. */
   transact(mutate: () => void): void;
   addStroke(stroke: NewStroke): ElementId;
@@ -118,39 +142,53 @@ export interface PageDocument extends ReplicatedDocument {
   addImage(image: NewImage): ElementId;
   removeElements(ids: Iterable<ElementId>): void;
   /**
-   * Moves, scales or rotates elements. Strokes compose `transform` onto their own; text blocks
-   * and images map their frame's top-left corner and scale their size by the transform's scale
-   * factor (they do not rotate).
+   * Moves, scales or rotates elements. Strokes compose `transform` onto their own. Images map
+   * their centre and scale their size by the transform's scale factor. Text blocks only move
+   * (by how the transform displaces their top-left corner). Nothing but strokes rotates.
    */
   transformElements(ids: Iterable<ElementId>, transform: Affine): void;
-  setStrokeStyle(ids: Iterable<ElementId>, style: Partial<Omit<StrokeStyle, 'tool'>>): void;
+  setStrokeStyle(ids: Iterable<ElementId>, style: Partial<StrokeStyle>): void;
+  /**
+   * Erases parts of a stroke by adding cut intervals; the samples are never rewritten. If the
+   * stroke is then entirely erased it is removed.
+   */
+  eraseStrokeIntervals(id: ElementId, intervals: readonly CutInterval[]): void;
+  /**
+   * Atomically removes strokes and adds others in their paint position — how a shape snap is
+   * expressed.
+   */
+  replaceStrokes(removeIds: Iterable<ElementId>, add: readonly NewStroke[]): ElementId[];
   setTextBlockFrame(id: ElementId, frame: { x?: number; y?: number; width?: number }): void;
+  /** Replaces a text block's whole body. Editors bind to the live text instead. */
+  setTextBlockMarkdown(id: ElementId, markdown: string): void;
   setImageFrame(
     id: ElementId,
     frame: { x?: number; y?: number; width?: number; height?: number },
   ): void;
-  /** Replaces a text block's whole body. Editors bind to {@link getTextBody} instead. */
-  setTextMarkdown(id: ElementId, markdown: string): void;
-  /**
-   * Atomically removes strokes and adds others — how a partial erase and a shape snap are
-   * expressed. Added strokes take the paint position of the first removed stroke.
-   */
-  replaceStrokes(removeIds: Iterable<ElementId>, add: readonly NewStroke[]): ElementId[];
+  setImageLocked(id: ElementId, isLocked: boolean): void;
+  /** Moves elements to the top of their own layer, keeping their relative order. */
   bringToFront(ids: Iterable<ElementId>): void;
+  /** Moves elements to the bottom of their own layer, keeping their relative order. */
   sendToBack(ids: Iterable<ElementId>): void;
   setPaper(paper: PaperStyle): void;
+}
 
-  // ── History ────────────────────────────────────────────────────────────────────────────────
+/**
+ * `applied`: the page changed. `nothing-to-undo`: the stack was empty, or every remaining step
+ * had already been overridden by another replica.
+ */
+export type HistoryOutcome = 'applied' | 'nothing-to-undo';
+
+/** The page's single undo history, shared by ink and text. Only this instance's edits are in it. */
+export interface PageHistory {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  undo(): void;
-  redo(): void;
-  /** Ends the current undo step so the next edit starts a new one. */
+  undo(): HistoryOutcome;
+  redo(): HistoryOutcome;
+  /** Ends the current undo step so the next edit starts a new one (typing merges otherwise). */
   commitUndoStep(): void;
-  /** The shared undo manager, so the text editor's undo joins the page's single history. */
-  readonly undoManager: Y.UndoManager;
   onHistoryChange(listener: () => void): Unsubscribe;
-
-  // ── Observing ──────────────────────────────────────────────────────────────────────────────
-  onChange(listener: (change: PageChange) => void): Unsubscribe;
 }
+
+/** One page: a set of elements on a freeform canvas, backed by a CRDT. */
+export interface PageDocument extends PageReader, PageEditor, PageHistory, ReplicatedDocument {}

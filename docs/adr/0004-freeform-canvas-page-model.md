@@ -11,8 +11,8 @@ requirement; "Markdown like Quiet" is the other half.
 ## Decision
 
 A page is an unbounded canvas holding three kinds of element — strokes, Markdown text blocks,
-images — in fixed layers: paper, images, highlighter ink, text, pen ink. A new page starts with a
-single text block at the top-left margin so typing-only use reads as an ordinary document.
+images — in fixed layers: paper, images, under-text ink, text, over-text ink. An empty page
+invites typing at the top-left margin, so typing-only use reads as an ordinary document.
 
 ## Why
 

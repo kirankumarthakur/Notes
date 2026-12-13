@@ -4,8 +4,9 @@
 
 ## Decision
 
-Text blocks hold Markdown (CommonMark plus tables, task lists and math). `$…$` and `$$…$$` are
-typeset by KaTeX by default; a notebook setting switches them to Typst math. Fenced ` ```typst `
+Text blocks hold Markdown (CommonMark plus tables, task lists and math). Each block records which
+typesetter interprets its `$…$` and `$$…$$` — KaTeX (LaTeX) or Typst — taken from a notebook
+default when the block is created. Fenced ` ```typst `
 blocks are always full Typst markup. Typst runs in WebAssembly, loaded on first use.
 
 ## Why
@@ -18,5 +19,7 @@ blocks are always full Typst markup. Typst runs in WebAssembly, loaded on first 
 
 ## Costs accepted
 
-- Two math engines with different output metrics. A notebook picks one for `$…$`.
-- Typst output is asynchronous; placeholders are shown until it is ready and results are cached.
+- Two math engines with different output metrics. A block uses one of them for `$…$`.
+- Typst output is asynchronous; a placeholder of the cached size is shown until it is ready.
+- The Typst compiler is about 10 MB compressed and needs its fonts served locally; both are
+  fetched on first use and cached for offline work.

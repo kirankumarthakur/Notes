@@ -1,23 +1,25 @@
 # Ink engine
 
 `@inkleaf/ink` turns pointer events into strokes on a page and paints them. It is framework-free:
-it is handed canvases, a `PageDocument` and a way to ask for element bounds, and exposes one
-controller. Everything below the controller is independently testable, most of it without a DOM.
+it is handed a surface element, canvases, a page (`PageReader & PageEditor`) and a `SurfaceHost`,
+and exposes one controller. Everything below the controller is independently testable, most of it
+without a DOM.
 
 ## 1. What "first class" means, as requirements
 
-| #   | Requirement                                                   | Mechanism                                                                                                                                                                                  |
-| --- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| I1  | The wet stroke keeps up with the pen tip.                     | A dedicated live canvas (`desynchronized` hint); only the new segment is drawn per event; `getCoalescedEvents()` for full sample rate; `getPredictedEvents()` drawn as a provisional tail. |
-| I2  | Pressure shapes the line; a mouse or finger still looks good. | Variable-width outline from pressure; speed-derived pressure for devices that report none.                                                                                                 |
-| I3  | The hand resting on the glass does nothing.                   | Once a pen has been seen, touch pans and zooms but never draws, unless "draw with touch" is on. Touches that begin while the pen is down or within 500 ms after are ignored entirely.      |
-| I4  | The pen's hardware works.                                     | Eraser end (`buttons & 32`) erases; barrel button (`buttons & 2`) lassos; both override the selected tool for that stroke only.                                                            |
-| I5  | Erasing is precise.                                           | Stroke eraser (whole strokes) and precise eraser (cuts strokes where the eraser passes).                                                                                                   |
-| I6  | Ink is editable matter.                                       | Lasso selection; move, scale, rotate, recolour, restyle, duplicate, delete; copy and paste.                                                                                                |
-| I7  | Drawings tidy themselves on request.                          | Hold still at the end of a stroke to snap it to a line, arrow, rectangle, ellipse or triangle.                                                                                             |
-| I8  | A page never runs out of room.                                | Infinite canvas; an _insert space_ tool that pushes everything below a line down (or pulls it up).                                                                                         |
-| I9  | Big pages stay fast.                                          | Spatial grid index; viewport culling; cached `Path2D` per stroke; dirty-rectangle repaint; bitmap reuse while panning.                                                                     |
-| I10 | One undo history.                                             | Every tool commits through `PageDocument` transactions, so ink and text share the page's undo stack.                                                                                       |
+| #   | Requirement                                                                            | Mechanism                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1  | The wet stroke keeps up with the pen tip.                                              | Painted synchronously in the pointer handler on a dedicated accumulate-only canvas; coalesced samples for full rate; predicted samples as a provisional tail. |
+| I2  | Ink never changes shape at pen-up.                                                     | One geometry: the wet stroke paints the same capsules the committed stroke is made of. No simplification or re-smoothing between wet and committed.           |
+| I3  | Pressure shapes the line; a mouse or finger still looks good.                          | Brush width from measured pressure; speed-derived pressure for input without a sensor.                                                                        |
+| I4  | The hand resting on the glass does nothing — whether it lands before or after the pen. | A pointer arbiter: a pen landing or hovering cancels and reverts every touch gesture in progress.                                                             |
+| I5  | The pen's hardware works where the platform exposes it.                                | Eraser end and barrel button override the tool for one stroke; an on-screen "previous tool" swap covers pens without buttons (Apple Pencil).                  |
+| I6  | Erasing is precise and safe.                                                           | Stroke eraser (whole strokes) and precise eraser (cuts stored on the stroke; nothing is rewritten).                                                           |
+| I7  | Ink is editable matter.                                                                | Lasso selection; move, scale, rotate, recolour, restyle, duplicate, delete; copy and paste.                                                                   |
+| I8  | Drawings tidy themselves on request.                                                   | Hold still at the end of a stroke to snap it to a line, arrow, rectangle, ellipse or triangle.                                                                |
+| I9  | A page never runs out of room.                                                         | Infinite canvas; an _insert space_ tool.                                                                                                                      |
+| I10 | Big pages stay fast and sharp.                                                         | Spatial grid; viewport culling; cached paths; damage rectangles; device-pixel-exact canvases with a total memory cap.                                         |
+| I11 | One undo history, one stroke per step.                                                 | Every tool commits through `PageEditor` transactions.                                                                                                         |
 
 ## 2. Module map
 
@@ -25,170 +27,216 @@ controller. Everything below the controller is independently testable, most of i
 src/
   viewport.ts                 Viewport and page↔surface transforms
   input/
-    pointer-sample.ts         PointerSample; normalising PointerEvents (pressure, tilt, time)
-    pointer-classifier.ts     pen / touch / mouse policy, palm rejection, hardware buttons
-    pressure-simulator.ts     speed → pressure for devices without a sensor
+    pointer-sample.ts         PointerSample; normalising PointerEvents
+    pointer-arbiter.ts        who gets each pointer: ink tool, gesture, native text, nobody
+    gesture-recognizer.ts     pan and pinch from touches; wheel and trackpad zoom
     stroke-stabilizer.ts      streaming smoothing of the incoming trace
-    gesture-recognizer.ts     one-finger pan, two-finger pinch/pan, wheel and trackpad zoom
+    hold-detector.ts          "pen held still" timer for shape snapping
   geometry/
-    polyline.ts               distances, resampling, length, point-to-segment
-    simplify.ts               Ramer–Douglas–Peucker with pressure awareness
-    stroke-outline.ts         samples + style → outline polygon (the look of the ink)
-    stroke-bounds.ts          bounds of a stroke including its width and transform
+    polyline.ts               distances, lengths, resampling, point-to-segment
+    brush.ts                  brush registry: samples → half-widths (format §4.4)
+    stroke-shape.ts           samples + half-widths (+ cuts) → capsules; path building
+    stroke-bounds.ts          bounds of a stroke including width, cuts and transform
     intersection.ts           segment/segment, segment/circle, point-in-polygon
-    stroke-splitter.ts        cut a stroke by an eraser path → remaining pieces
+    erase-intervals.ts        eraser path × stroke → cut intervals
   scene/
-    ink-scene.ts              the strokes of a page mirrored from PageDocument, with derived data
+    ink-scene.ts              the page's strokes mirrored with derived data; provisional overlay
     spatial-grid.ts           uniform grid: query by rect, insert, remove
     hit-testing.ts            strokes near a point / crossed by a segment / inside a polygon
   render/
-    stroke-path-cache.ts      ElementId → Path2D (page space), invalidated on change
-    stroke-renderer.ts        paints committed strokes of one layer into a canvas
-    live-stroke-layer.ts      paints the wet stroke incrementally
-    canvas-surface.ts         canvas sizing for devicePixelRatio, clearing, dirty rects
+    canvas-surface.ts         device-pixel-exact sizing, memory budget, damage rects
+    stroke-path-cache.ts      ElementId → Path2D (page space), LRU-bounded
+    stroke-renderer.ts        paints the committed strokes of one layer
+    wet-ink-layer.ts          accumulate-only painting of the stroke in progress
+    overlay-layer.ts          predicted tail, selection frame, handles, eraser cursor
     paper-renderer.ts         ruled / grid / dots backgrounds
-    selection-overlay.ts      lasso path, selection frame and handles
+    stroke-svg.ts             strokes → SVG path data, for print and export
   recognition/
     shape-recognizer.ts       trace → Line | Arrow | Rectangle | Ellipse | Triangle | null
     shape-builder.ts          recognised shape → clean StrokeSamples
+    ink-recognizer.ts         the InkRecognizer port (handwriting → text / LaTeX / Typst)
   tools/
     tool.ts                   Tool interface and ToolContext
-    pen-tool.ts               pen and highlighter (one class, two configurations)
+    draw-tool.ts              pen and highlighter (one class, configured by a pen preset)
     eraser-tool.ts            stroke and precise modes
-    lasso-tool.ts             select; drag to move; handles to scale and rotate
+    lasso-tool.ts             select; move; scale; rotate
     insert-space-tool.ts      add or remove vertical space
     pan-tool.ts               hand tool
-  ink-controller.ts           the façade: owns scene, renderers, tools, input routing
-  ink-settings.ts             tool selection and pen presets (plain observable state)
+  surface-host.ts             the SurfaceHost port
+  ink-settings.ts             tool selection, pen presets, input mode (observable state)
+  ink-controller.ts           the façade: owns arbiter, scene, renderers, tools
   index.ts
 ```
 
-Dependencies inside the package point downward in this order:
-`ink-controller → tools → render, recognition → scene → geometry → (core)`; `input` is used only
-by `tools` and `ink-controller`. `geometry`, `scene`, `recognition` and `input`'s pure parts have no
-DOM dependency and are unit-tested in Node.
+Dependencies inside the package point downward:
+`ink-controller → tools → render, recognition → scene → geometry → (core)`; `input` is used by
+`tools` and `ink-controller`. `geometry`, `scene`, `recognition` and the state machines in `input`
+have no DOM dependency and are unit-tested in Node.
 
-## 3. The input pipeline
+## 3. Pointer routing — who gets each pointer
+
+The page surface is a stack of canvases and DOM layers (§6). **Every canvas is
+`pointer-events: none`.** One set of capture-phase listeners sits on the surface container, which
+has `touch-action: none`. `PointerArbiter` decides at `pointerdown`, from the pointer type, the
+selected tool and what the host says is under the pointer
+(`SurfaceHost.targetKindAt(event) → 'text-block' | 'interactive' | 'paper'`), and that decision
+holds until the pointer lifts.
+
+Tools: `text` (select and type — the default for mouse and keyboard users), `pen`, `highlighter`,
+`eraser`, `lasso`, `insert-space`, `pan`.
+
+| Pointer           | Situation                                                                 | Route                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pen               | eraser end (`buttons & 32`)                                               | eraser for this stroke                                                                                                                                              |
+| pen               | barrel button (`buttons & 2`), or mouse secondary button with an ink tool | lasso for this stroke                                                                                                                                               |
+| pen               | ink tool selected                                                         | that tool                                                                                                                                                           |
+| pen               | `text` tool selected                                                      | drags draw with the last-used pen preset; a tap (< 6 px, < 300 ms) is delivered to the DOM as a click, so a pen can place a caret, tick a checkbox or follow a link |
+| touch             | a pen is down, hovering, or lifted < 500 ms ago                           | ignored (palm)                                                                                                                                                      |
+| touch             | input mode _pen draws, touch navigates_                                   | one finger pans, two pinch; a tap on a text block or interactive element is delivered natively                                                                      |
+| touch             | input mode _touch draws_                                                  | one finger uses the selected tool; two fingers pan and pinch                                                                                                        |
+| mouse             | `text` tool over a text block or interactive element                      | native handling (selection, caret, links)                                                                                                                           |
+| mouse / touch tap | `text` tool on empty paper                                                | `SurfaceHost.onPaperTap(pagePoint)` — the app creates a text block there                                                                                            |
+| mouse             | `text` tool, drag on empty paper                                          | pan                                                                                                                                                                 |
+| mouse             | ink tool, primary button                                                  | that tool                                                                                                                                                           |
+| mouse             | middle button, or space held                                              | pan                                                                                                                                                                 |
+| any               | wheel; ctrl/⌘ + wheel; trackpad pinch                                     | scroll; zoom at the pointer                                                                                                                                         |
+
+Rules that make the table hold:
+
+- **A routed pointer is captured** (`setPointerCapture`, tolerant of failure) and its default
+  prevented. A natively handled pointer is left completely alone.
+- **A pen landing or hovering cancels every touch gesture in progress**, restores the viewport to
+  its value when that gesture began, and blocks those touch ids until they lift. This is what
+  makes a hand resting _before_ the pen arrives harmless.
+- **Touches are tentative**: a touch does nothing until it has moved 10 px, and one whose contact
+  area is larger than 40 px is treated as a palm. `pointercancel` on a touch reverts its gesture.
+- **A second finger** arriving while a one-finger stroke is under 150 ms old _or_ under 20 px long
+  discards the stroke and starts a pinch.
+- **Input mode** is `pen draws, touch navigates` once a pen has ever been seen on this device
+  (remembered across sessions), `touch draws` before that, and user-switchable.
+- While an ink tool is active or a pen is in range, the text layer gets `user-select: none` and
+  `-webkit-touch-callout: none`; `contextmenu`, `selectstart` and `dragstart` are prevented on the
+  surface.
+- `pointercancel` or lost capture during a stroke commits what was drawn if it is longer than a
+  few pixels; gestures revert.
+- Hardware buttons are read at `pointerdown`; a button change mid-stroke is ignored.
+
+## 4. The input pipeline
 
 ```
-PointerEvent ─▶ classify ─▶ expand coalesced ─▶ to page space ─▶ pressure ─▶ stabilise ─▶ tool
-                  │                                                                         │
-                  └── touch while pen active → drop                    predicted events ────┘ (provisional tail only)
+PointerEvent ─▶ arbiter ─▶ coalesced samples ─▶ page space ─▶ stabilise ─▶ tool ─▶ wet canvas
+                                                                 predicted samples ─▶ overlay only
 ```
 
-**`PointerSample`** is the engine's own input record: `{ x, y, pressure, tiltX, tiltY, timeMs,
+**`PointerSample`** is the engine's own record: `{ x, y, pressure, tiltX, tiltY, timeMs,
 pointerType, buttons }` in page space. Nothing past `pointer-sample.ts` touches a DOM event.
 
-**Classification** (`pointer-classifier.ts`, a pure state machine over pointer-down/up records):
+- Samples with no button down (hover) never enter a stroke. The final sample takes its position
+  from `pointerup` and its pressure from the last move, because `pointerup` reports pressure 0.
+- **Does this device measure pressure?** Decided from the data, not the pointer type: if every
+  sample of the stroke reports exactly 0.5 (or 0 or 1), the stroke is stored without a pressure
+  channel and the brush simulates it from speed.
+- **Stabilisation** pulls each sample toward the raw input by a factor that grows with speed:
+  slow movement is smoothed more, fast movement follows the pen. Its output is final as soon as
+  it is emitted — the stored trace _is_ what was shown.
+- **Sample spacing** is in device pixels: a sample closer than half a device pixel
+  (`0.5 / (zoom × devicePixelRatio)` page units) to the previous kept one is dropped unless its
+  pressure differs. No simplification pass runs at commit.
+- `getCoalescedEvents()` and `getPredictedEvents()` are feature-detected; tools accept empty
+  lists. In Chromium, `pointerrawupdate` feeds the wet canvas ahead of the frame-aligned
+  `pointermove`.
 
-| Pointer | Condition                                       | Action                                                                    |
-| ------- | ----------------------------------------------- | ------------------------------------------------------------------------- |
-| pen     | eraser end or eraser button                     | eraser tool for this stroke                                               |
-| pen     | barrel button                                   | lasso for this stroke                                                     |
-| pen     | otherwise                                       | the selected ink tool; with the _text_ tool selected, the pen still draws |
-| touch   | pen is down, or lifted < 500 ms ago             | ignored (palm)                                                            |
-| touch   | pen seen this session and "draw with touch" off | pan / pinch                                                               |
-| touch   | no pen seen, or "draw with touch" on            | selected tool with one finger; pinch with two                             |
-| mouse   | primary button                                  | selected tool                                                             |
-| mouse   | middle button, or space held                    | pan                                                                       |
+## 5. Stroke geometry — one shape, wet and dry
 
-When a second touch lands during a one-finger stroke that began under 150 ms ago, the stroke is
-cancelled and the gesture becomes a pinch.
+A stroke's shape is **the union of capsules along its centreline**: for consecutive samples
+`i`, `i + 1` with half-widths `r_i`, `r_i+1` (from the brush, format §4.4), the capsule is the
+convex hull of the two discs. A single-sample stroke is one disc.
 
-**Pressure.** Real pressure is used as reported, through a gentle response curve
-(`pressure^0.7`) so light strokes are not invisible. Without a sensor (mouse, most touch), pressure
-is derived from speed: slower is heavier, low-pass filtered so width changes smoothly.
+- `brushHalfWidths(brush, samples, width, input) → Float32Array`. Simulated pressure for
+  sensor-less strokes is a pure function of the stored positions and times, causal except for the
+  ramp-out over the last few samples, which the wet layer applies to the provisional tail only.
+- `strokeCapsules(samples, halfWidths, visibleIntervals)` yields capsules; fractional interval
+  ends interpolate position and half-width, and a cut end is capped flat with the capsule's own
+  round end clipped — no taper is ever added at a cut.
+- `buildStrokePath(...) → Path2D` adds every capsule as a sub-path with the same winding and the
+  path is filled **once** with the non-zero rule. Overlap inside one stroke never double-darkens,
+  which is what makes the translucent highlighter correct.
+- The wet layer paints capsule _k_ when sample _k + 1_ arrives; the committed path contains the
+  identical capsule. Painting opaque ink twice is invisible, so the hand-off needs no flicker
+  management.
 
-**Stabilisation.** A streaming filter pulls each sample toward the raw input by a factor that
-grows with speed: slow, deliberate movement is smoothed more (removing jitter), fast movement
-follows the pen (no lag). The final sample always snaps to the true pen-up position.
+**Transforms** (format §4.1): rendered centreline = `transform · samples`; half-widths scale by
+`√|det transform|`. Hit tests run in the stroke's local space when the transform is a similarity
+(the query radius divided by the scale) and against transformed samples otherwise.
+`strokeBounds` = bounds of the visible, transformed centreline expanded by the largest scaled
+half-width.
 
-**Samples kept.** A sample closer than 0.3 page units to the previous kept sample (at the current
-zoom, a fraction of a device pixel) is dropped unless its pressure differs noticeably. On commit
-the trace is simplified with a small tolerance (0.1 page units) that also preserves pressure
-changes — typically removing 30–60 % of samples with no visible difference.
+**Level of detail.** When a stroke's width on screen is under one device pixel, it is drawn as a
+hairline polyline instead of a filled path.
 
-## 4. Stroke geometry — the look of the ink
+## 6. Layers and rendering
 
-A stroke is rendered as a **filled outline**, not a stroked path, so width can vary along it.
+Bottom to top, all the same size as the surface:
 
-`buildStrokeOutline(samples, style) → Float32Array` (a closed polygon in page space):
+```
+  overlay canvas        predicted tail, selection frame and handles, eraser cursor (redrawn per frame)
+  wet-ink canvas        the over-text stroke in progress (accumulate-only)
+  ink canvas            committed over-text strokes
+  ── text layer (DOM) ──  text blocks; transparent backgrounds
+  wet-under canvas      the under-text stroke in progress, element opacity = stroke alpha
+  under-ink canvas      committed under-text strokes (highlighter)
+  ── image layer (DOM) ── images
+  paper                 CSS background or canvas
+```
 
-1. Width at sample _i_: `style.width × widthFactor(pressure_i)`; for `pen`,
-   `widthFactor(p) = 0.35 + 1.3·p` (so 0.5 → 1.0); for `highlighter`, constant 1.
-2. Smooth the centreline with Catmull-Rom subdivision where the turn angle or the gap warrants it.
-3. Offset each point by ±half-width along the normal; at sharp turns insert a round join; cap both
-   ends with semicircles; taper pen strokes at start and end over a short distance.
-4. A single-sample stroke (a dot) is a circle.
+A highlighter is therefore under the text both while wet and after commit. The wet-under canvas
+is drawn at full opacity with the element's CSS `opacity` set to the stroke's alpha, so overlap
+within the wet stroke does not show; it is a normal (not desynchronised) canvas.
 
-The outline is filled with the non-zero winding rule, so self-overlap inside one stroke never
-double-darkens — essential for the translucent highlighter.
+**Canvas sizing** (`canvas-surface.ts`): the backing store matches device pixels exactly, using
+`ResizeObserver` with `device-pixel-content-box` where available and `round(cssSize × dpr)`
+otherwise, with the context scale derived from the actual ratio — so ink is sharp at fractional
+display scaling. The engine keeps the sum of its canvases under a memory budget (24 megapixels) by
+lowering the resolution scale when needed, and zeroes canvas sizes on `destroy()`.
 
-`strokeBounds` is the samples' bounds expanded by half the maximum width, mapped through the
-stroke's transform.
+**Committed strokes** (`StrokeRenderer`): for a damage rectangle — snapped outward to whole
+device pixels — clear, clip, query the grid, and fill each stroke's cached `Path2D` in
+`(order, id)` order under the viewport transform. The path cache is LRU-bounded by vertex count.
 
-**Layers and blending.** Highlighter strokes are painted on the canvas _beneath_ the text layer;
-pen strokes on the canvas _above_ it. Highlighter colour is applied with normal alpha per stroke;
-overlap between different highlighter strokes darkens, as on paper.
+**Pan and zoom.** During a gesture the committed canvases and the DOM layers get the _same_ CSS
+transform, so they move together with no per-frame repaint. When the gesture settles (120 ms
+without change) the canvases repaint at the new zoom, time-sliced to about 8 ms per frame, while
+the transformed bitmap stays visible until the repaint completes.
 
-## 5. Scene and hit-testing
+**Hand-off at pen-up.** The tool commits; the scene's change event paints the stroke on the
+committed canvas in the next frame; the wet canvas is cleared in the frame after that.
 
-`InkScene` mirrors the strokes of a `PageDocument` and adds what tools and renderers need:
-bounds, layer, and a spatial index entry. It subscribes to `PageDocument.onChange` and applies
-`added`/`updated`/`removed` incrementally, emitting the damaged page rectangle for the renderer.
+**Provisional state.** `InkScene` has an overlay of provisional changes that tools drive during a
+gesture — hidden ids, pending cuts, a preview transform — so erasing and moving preview on the
+committed canvases without touching the document. Commit applies them in one transaction.
 
-`SpatialGrid` buckets element ids by 256-unit cells. `query(rect)` returns candidates; callers
-confirm against exact bounds. Strokes spanning more than 64 cells go in an overflow list.
+## 7. Scene and hit-testing
 
-Hit tests work in the stroke's local space (the query is mapped through the inverse transform), so
-samples never need transforming:
+`InkScene` mirrors the strokes of the page and adds bounds, layer and a spatial-grid entry. It
+subscribes to `PageReader.onChange` and applies changes incrementally, emitting the damaged page
+rectangle. Locked elements are never returned to tools.
+
+`SpatialGrid` buckets ids by 256-unit cells; strokes spanning more than 64 cells go in an overflow
+list. Queries return candidates; callers confirm against exact geometry.
 
 - `strokesTouchingCircle(center, radius)` — stroke eraser, tap-select.
 - `strokesCrossingSegment(from, to, radius)` — eraser drag between two samples.
-- `strokesInsidePolygon(polygon, mode)` — lasso; a stroke is selected when at least 70 % of its
-  samples are inside (or, for tiny strokes, its centre is).
+- `strokesInsidePolygon(polygon)` — lasso: selected when at least 70 % of the visible samples are
+  inside (for tiny strokes, the centre).
 
-## 6. Rendering
+All respect cuts: erased ink cannot be hit.
 
-Three canvases, stacked by the app with the text layer between them:
-
-```
-  ┌────────────────────────────┐
-  │ live canvas  (wet stroke, selection overlay)       pointer-events: none
-  │ ink canvas   (committed pen strokes)
-  │ ── DOM text layer and images (owned by the app) ──
-  │ highlighter canvas (committed highlighter strokes)
-  │ paper (CSS background or canvas)
-  └────────────────────────────┘
-```
-
-**Committed strokes** (`StrokeRenderer`): on a damage rectangle, clear it, clip to it, query the
-grid, and fill the cached `Path2D` of each stroke in `(z, id)` order under the viewport transform.
-`Path2D` objects are in page space and survive pan and zoom.
-
-**Pan and zoom.** During a gesture the existing bitmap is re-drawn translated and scaled (one
-`drawImage`), and newly exposed strips are painted properly; when the gesture settles (120 ms
-without change) the canvas is repainted crisply at the new zoom.
-
-**The wet stroke** (`LiveStrokeLayer`): the live canvas is cleared only at stroke start and end.
-Each input batch draws just the outline of the newest few samples as an independent convex piece
-(overlapping the previous piece, which for opaque ink is invisible). A translucent highlighter
-instead draws the whole wet stroke each frame into the cleared live canvas at full opacity, with
-the canvas element's CSS `opacity` set to the highlighter's alpha, so overlap within the stroke
-never shows. The predicted tail is drawn last and erased by the next batch.
-
-**Commit without a flicker.** On pen-up the tool commits to the document; the scene's change
-event paints the final stroke on the ink canvas in the same task, and the live canvas is cleared
-after that paint.
-
-**Resolution.** Canvases are sized `cssSize × devicePixelRatio`, capped so the backing store never
-exceeds 16 megapixels.
-
-## 7. Tools
+## 8. Tools
 
 ```ts
 interface Tool {
   readonly id: ToolId;
+  readonly cursor: string;
   onPointerDown(sample: PointerSample, context: ToolContext): void;
   onPointerMove(
     samples: readonly PointerSample[],
@@ -197,74 +245,77 @@ interface Tool {
   ): void;
   onPointerUp(sample: PointerSample, context: ToolContext): void;
   onCancel(context: ToolContext): void;
-  /** Cursor to show over the surface. */
-  readonly cursor: string;
 }
 ```
 
-`ToolContext` gives a tool the `PageDocument`, the `InkScene`, the live layer, the current
-viewport, the selection, the settings, and `requestRender()`. Tools hold only per-gesture state
-and reset it in `onPointerUp`/`onCancel`.
+`ToolContext` gives a tool the page (`PageReader & PageEditor`), the scene, the wet and overlay
+layers, the viewport, the selection, the settings and the host. Tools hold only per-gesture state.
 
-| Tool                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pen / highlighter** | Collects stabilised samples, feeds the live layer, commits one `addStroke` on pen-up. Hold still ≥ 500 ms before lifting: run the shape recogniser; on a match, replace the wet stroke with the clean shape (still one undo step; undo once returns the raw stroke).                                                                                                                                                 |
-| **Eraser — stroke**   | Removes every stroke the eraser circle crosses during the drag; one transaction per gesture. Erased strokes dim immediately and disappear on commit.                                                                                                                                                                                                                                                                 |
-| **Eraser — precise**  | Cuts strokes where the eraser circle passes: `splitStroke(stroke, eraserPath, radius)` returns the surviving pieces; commit is one `replaceStrokes`.                                                                                                                                                                                                                                                                 |
-| **Lasso**             | Drag to draw a closed selection path; tap a stroke to select it; tap empty paper to clear. With a selection: drag inside to move, corner handles scale, the top handle rotates. Transforms preview by drawing the selection through a temporary transform and commit once on release via `transformElements`. Text blocks and images whose bounds fall inside the lasso are selected too (bounds come from the app). |
-| **Insert space**      | Drag vertically from a horizontal line: everything whose top is below the line moves by the drag distance (down to add, up to remove, never overlapping content above the line). One `transformElements` on release.                                                                                                                                                                                                 |
-| **Pan**               | Drags the viewport.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Tool                  | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pen / highlighter** | Feeds the wet layer; one `addStroke` on pen-up. If the pen is then held within 3 px for 500 ms before lifting, the shape recogniser runs; a match is previewed on the overlay and, on lift, committed as a _second_ step (`replaceStrokes`), so the first undo returns the raw stroke and the second removes it.                                                                                                                            |
+| **Eraser — stroke**   | Strokes the eraser circle crosses are hidden provisionally and removed in one transaction on lift.                                                                                                                                                                                                                                                                                                                                          |
+| **Eraser — precise**  | `eraseIntervals(stroke, eraserPath, radius)` gives cut intervals, previewed provisionally; lift commits one transaction of `eraseStrokeIntervals`.                                                                                                                                                                                                                                                                                          |
+| **Lasso**             | Drag a closed path to select; tap a stroke to select it; tap paper to clear. Drag inside to move; corner handles scale uniformly; the top handle rotates. Text blocks and images inside the lasso are selected too (bounds from the host), and a selection containing a text block can only be moved. The preview is a provisional transform; lift commits one `transformElements`. A filter limits selection to ink or to text and images. |
+| **Insert space**      | Drag vertically from a horizontal line: everything whose top is below the line moves by the drag distance (down to add; up to remove, never past content above the line). One `transformElements` on lift.                                                                                                                                                                                                                                  |
+| **Pan**               | Drags the viewport.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
-Selection actions exposed on the controller: `deleteSelection`, `duplicateSelection`,
-`setSelectionStyle`, `bringSelectionToFront`, `sendSelectionToBack`, `copySelection`,
-`pasteStrokes`, `selectAll`.
+Controller actions on the selection: delete, duplicate, restyle, bring to front, send to back,
+copy, paste, select all, and `convertSelection(target)` through an `InkRecognizer` when one is
+installed.
 
-## 8. Shape recognition
+## 9. Shape recognition
 
 `recognizeShape(samples) → RecognizedShape | null`, pure:
 
-1. Resample the trace to 64 points; compute its bounds, length and closedness (end-to-start gap
-   relative to length).
+1. Resample the trace to 64 points; compute bounds, length and closedness.
 2. **Line**: open, and the maximum deviation from the chord is under 4 % of its length. **Arrow**:
    a line followed by a short back-and-forth head.
-3. Closed traces: find corners by turn-angle peaks. Three → **triangle**; four with near-right
-   angles → **rectangle** (axis-aligned if within 8°); otherwise compare to the best-fit
-   **ellipse** by mean radial error.
-4. Return `null` when no candidate fits well: a wrong snap is worse than none.
+3. Closed traces: corners by turn-angle peaks. Three → **triangle**; four with near-right angles →
+   **rectangle** (axis-aligned if within 8°); otherwise compare with the best-fit **ellipse**.
+4. `null` when no candidate fits well: a wrong snap is worse than none.
 
-`buildShapeSamples(shape)` returns clean samples with constant pressure, densely enough sampled
-for the renderer, so a recognised shape is an ordinary stroke in the document.
+`buildShapeSamples(shape)` returns clean samples with constant pressure; closed shapes close
+exactly, so the capsule union has no notch.
 
-## 9. `InkController` — the public face
+## 10. `InkController` — the public face
 
 ```ts
 const controller = createInkController({
-  page, // PageDocument
-  canvases: { highlighter, ink, live },
-  getElementBounds, // (id) => Rect | null — for text blocks and images
-  settings, // InkSettings (tool, pen presets, draw-with-touch)
+  surface, // the element that receives pointer events
+  canvases: { underInk, wetUnder, ink, wetInk, overlay },
+  page, // PageReader & PageEditor
+  host, // SurfaceHost: targetKindAt, elementBounds, onPaperTap
+  settings, // InkSettings
+  history, // optional PageHistory, for the undo/redo shortcuts
 });
 
+controller.viewport;
 controller.setViewport(viewport);
-controller.handlePointerEvent(event); // down / move / up / cancel, from the app's router
-controller.handleWheel(event);
-controller.onViewportChange(listener); // the engine pans and zooms; the app follows
+controller.onViewportChange(listener); // the engine pans and zooms; the app's DOM layers follow
+controller.selection;
 controller.onSelectionChange(listener);
-controller.selection; // ids + bounds, for the app's contextual toolbar
+controller.deleteSelection(); /* …other selection actions… */
 controller.destroy();
 ```
 
-The controller is the only class the app constructs. It owns the scene, the renderers, the tools
-and a `requestAnimationFrame` loop that coalesces all painting into one pass per frame.
+The controller attaches and removes its own listeners, and owns the frame loop that repaints
+committed layers and the overlay. It is the only class the app constructs.
 
-## 10. Testing strategy
+## 11. Testing
 
-- **Pure units** (Node): codec round-trips, outline invariants (closed, finite, encloses the
-  centreline), simplification error bounds, splitter (pieces ⊂ original, erased region empty),
-  hit-testing against brute force on random scenes, shape recogniser on synthetic and jittered
-  shapes, classifier state machine tables.
-- **Rendering and interaction** (Playwright, real Chromium): dispatch synthetic `PointerEvent`s
-  with `pointerType: 'pen'` and varying pressure; assert on document contents and on canvas pixels
-  (ink exists where drawn, is gone where erased); pan, zoom and reload persistence.
-- **Performance checks** (Playwright): 10 000-stroke page — time to first paint and per-frame cost
-  while panning, with thresholds loose enough for CI and tight enough to catch an O(n²).
+- **Pure units** (Node): brush widths; capsule coverage against a swept-disc ground truth on
+  random traces with noisy pressure; cut-interval algebra; erase intervals (erased region empty,
+  the rest untouched); hit-testing against brute force on random scenes; shape recogniser on
+  synthetic and jittered shapes; the arbiter as state-machine tables, including hand-before-pen,
+  palm between words, cancelled touches and the second-finger rule.
+- **Interaction** (Playwright, Chromium): trusted pen, touch and mouse events through the DevTools
+  protocol — pressure, barrel button, eraser end, pinch. Assertions on document contents and on
+  canvas pixels: ink exists where drawn, is gone where erased, wet and committed rasters agree
+  within half a device pixel, N strokes need N undos.
+- **Performance** (Playwright): a 10 000-stroke page — first paint, pan frame cost, zoom-out and
+  settle — with thresholds loose enough for CI and tight enough to catch an O(n²).
+- **Manual device matrix** (cannot be automated): iPad + Apple Pencil in Safari, Surface Pen in
+  Edge, S Pen in Chrome, Wacom on desktop. For each: hand-first writing does not pan or mark;
+  palm between words; eraser end and barrel button where present; hover; pinch while a pen is in
+  range; latency overlay reading (`performance.now() − event.timeStamp` at paint).
