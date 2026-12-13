@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5173;
+// Agents and CI jobs that run at the same time each pick their own port.
+const PORT = Number(process.env['INKLEAF_E2E_PORT'] ?? 5173);
 
 /**
  * End-to-end tests drive the real app in Chromium. Pen, touch and mouse input are generated
@@ -21,7 +22,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], hasTouch: true } }],
   webServer: {
-    command: 'npm run dev',
+    command: `npm run dev -- --port ${PORT}`,
     port: PORT,
     reuseExistingServer: true,
     timeout: 60_000,
