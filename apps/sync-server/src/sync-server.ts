@@ -154,7 +154,9 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
   };
 
   const server: Server = createServer((request, response) => {
-    for (const [name, value] of Object.entries(corsHeaders(request.headers.origin, allowedOrigin))) {
+    for (const [name, value] of Object.entries(
+      corsHeaders(request.headers.origin, allowedOrigin),
+    )) {
       response.setHeader(name, value);
     }
     response.setHeader('Cache-Control', 'no-store');
@@ -165,9 +167,13 @@ export function createSyncServer(options: SyncServerOptions): SyncServer {
       return;
     }
     if (!isAuthorized(request.headers.authorization, options.token)) {
-      sendError(request, response, new HttpError(401, 'Missing or wrong access token', {
-        'WWW-Authenticate': 'Bearer',
-      }));
+      sendError(
+        request,
+        response,
+        new HttpError(401, 'Missing or wrong access token', {
+          'WWW-Authenticate': 'Bearer',
+        }),
+      );
       return;
     }
     handle(request, response).catch((error: unknown) => {
@@ -229,7 +235,7 @@ async function sendFile(
   if (range !== null) {
     response.setHeader('Content-Range', `bytes ${start}-${end - 1}/${size}`);
   }
-  for (let offset = start; offset < end; ) {
+  for (let offset = start; offset < end;) {
     const length = Math.min(RESPONSE_SLICE_BYTES, end - offset);
     const slice = await notebook.store.read(path, { offset, length });
     if (slice === null || slice.length !== length) {

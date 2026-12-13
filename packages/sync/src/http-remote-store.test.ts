@@ -136,15 +136,19 @@ describe('HttpRemoteStore — requests', () => {
     expect(requests).toEqual([]);
   });
 
-  it.each(['not a url', 'ftp://example.org', 'file:///tmp'])('refuses the base URL %j', (baseUrl) => {
-    expect(
-      () => new HttpRemoteStore({ baseUrl, notebookId: NOTEBOOK_ID, token: 'secret-token' }),
-    ).toThrow(RangeError);
-  });
+  it.each(['not a url', 'ftp://example.org', 'file:///tmp'])(
+    'refuses the base URL %j',
+    (baseUrl) => {
+      expect(
+        () => new HttpRemoteStore({ baseUrl, notebookId: NOTEBOOK_ID, token: 'secret-token' }),
+      ).toThrow(RangeError);
+    },
+  );
 
   it('refuses an empty token', () => {
     expect(
-      () => new HttpRemoteStore({ baseUrl: 'https://a.example', notebookId: NOTEBOOK_ID, token: '' }),
+      () =>
+        new HttpRemoteStore({ baseUrl: 'https://a.example', notebookId: NOTEBOOK_ID, token: '' }),
     ).toThrow(RangeError);
   });
 });
@@ -190,7 +194,9 @@ describe('HttpRemoteStore — answers', () => {
 
   it('maps 409 on an append to OffsetMismatchError with the reported size', async () => {
     const { store } = createStore(() => json(409, { size: 17 }));
-    const failure = await store.append(SEGMENT, 4, Uint8Array.of(1)).catch((error: unknown) => error);
+    const failure = await store
+      .append(SEGMENT, 4, Uint8Array.of(1))
+      .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(OffsetMismatchError);
     expect(failure).toMatchObject({ path: SEGMENT, expectedOffset: 4, actualSize: 17 });
   });
@@ -217,15 +223,18 @@ describe('HttpRemoteStore — answers', () => {
     );
   });
 
-  it.each([400, 405, 413, 422])('maps %i to RemoteRejectedError with the server message', async (status) => {
-    const { store } = createStore(() => json(status, { error: 'the reason' }));
-    const failure = await store.writeWhole('inkleaf.json', Uint8Array.of(1)).catch(
-      (error: unknown) => error,
-    );
-    expect(failure).toBeInstanceOf(RemoteRejectedError);
-    expect(failure).not.toBeInstanceOf(RemoteNotebookMissingError);
-    expect((failure as Error).message).toBe('the reason');
-  });
+  it.each([400, 405, 413, 422])(
+    'maps %i to RemoteRejectedError with the server message',
+    async (status) => {
+      const { store } = createStore(() => json(status, { error: 'the reason' }));
+      const failure = await store
+        .writeWhole('inkleaf.json', Uint8Array.of(1))
+        .catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(RemoteRejectedError);
+      expect(failure).not.toBeInstanceOf(RemoteNotebookMissingError);
+      expect((failure as Error).message).toBe('the reason');
+    },
+  );
 
   it.each([408, 429, 500, 502, 503, 301])('maps %i to RemoteUnavailableError', async (status) => {
     const { store } = createStore(() => new Response('<html>', { status }));
@@ -256,7 +265,11 @@ describe('HttpRemoteStore — answers', () => {
       createStore(() => json(200, { size: -4 })).store.append(SEGMENT, 0, Uint8Array.of(1)),
     ).rejects.toBeInstanceOf(RemoteUnavailableError);
     await expect(
-      createStore(() => json(409, { error: 'conflict' })).store.append(SEGMENT, 0, Uint8Array.of(1)),
+      createStore(() => json(409, { error: 'conflict' })).store.append(
+        SEGMENT,
+        0,
+        Uint8Array.of(1),
+      ),
     ).rejects.toBeInstanceOf(RemoteUnavailableError);
   });
 

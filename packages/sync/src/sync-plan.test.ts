@@ -310,7 +310,11 @@ describe('planSync — mixed cases', () => {
     expect(before.filter((step) => step.kind === 'remove-remote')).toEqual([]);
     expect(before).toContainEqual(upload(SNAPSHOT, 0, 90));
 
-    const after = plan({ [SNAPSHOT]: 90 }, { [LOG]: 40, [LOG_2]: 10, [SNAPSHOT]: 90 }, { snapshots });
+    const after = plan(
+      { [SNAPSHOT]: 90 },
+      { [LOG]: 40, [LOG_2]: 10, [SNAPSHOT]: 90 },
+      { snapshots },
+    );
     expect(after).toEqual([
       { kind: 'remove-remote', path: LOG },
       { kind: 'remove-remote', path: LOG_2 },
@@ -357,7 +361,9 @@ describe('planSync — mixed cases', () => {
       [...steps].sort((left, right) =>
         `${left.path} ${left.kind}` < `${right.path} ${right.kind}` ? -1 : 1,
       );
-    expect(byPath(plan(other, one, options))).toEqual(byPath(plan(one, other, options).map(mirror)));
+    expect(byPath(plan(other, one, options))).toEqual(
+      byPath(plan(one, other, options).map(mirror)),
+    );
   });
 
   it('plans nothing once both sides are level', () => {

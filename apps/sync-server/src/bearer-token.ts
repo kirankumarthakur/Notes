@@ -8,7 +8,10 @@ const BEARER_PREFIX = /^Bearer +/i;
  * Both tokens are hashed first, so the comparison always runs over 32 bytes: its duration says
  * nothing about the token's length or about how many leading characters were right.
  */
-export function isAuthorized(authorizationHeader: string | undefined, expectedToken: string): boolean {
+export function isAuthorized(
+  authorizationHeader: string | undefined,
+  expectedToken: string,
+): boolean {
   if (authorizationHeader === undefined || !BEARER_PREFIX.test(authorizationHeader)) {
     return false;
   }

@@ -1,4 +1,10 @@
-import type { NotebookIndex, PageDocument, PageId, ReplicatedDocument, TreeNode } from '@inkleaf/core';
+import type {
+  NotebookIndex,
+  PageDocument,
+  PageId,
+  ReplicatedDocument,
+  TreeNode,
+} from '@inkleaf/core';
 import { asPageId, createNotebookIndex, createPageDocument } from '@inkleaf/core';
 import type { CompactionResult, DocumentLogBinding } from '@inkleaf/storage';
 import {
@@ -101,7 +107,10 @@ export class SimulatedReplica {
 
   /** Ends the session the way a closed tab should: everything flushed and sealed. */
   async closeCleanly(): Promise<void> {
-    const openDocuments = [...this.pages.values(), ...(this.indexDocument ? [this.indexDocument] : [])];
+    const openDocuments = [
+      ...this.pages.values(),
+      ...(this.indexDocument ? [this.indexDocument] : []),
+    ];
     for (const open of openDocuments) {
       await open.binding.close();
       open.document.destroy();
@@ -111,7 +120,10 @@ export class SimulatedReplica {
 
   /** Ends the session the way a killed process does: nothing more is written. */
   crash(): void {
-    for (const open of [...this.pages.values(), ...(this.indexDocument ? [this.indexDocument] : [])]) {
+    for (const open of [
+      ...this.pages.values(),
+      ...(this.indexDocument ? [this.indexDocument] : []),
+    ]) {
       open.binding.destroy();
       open.document.destroy();
     }

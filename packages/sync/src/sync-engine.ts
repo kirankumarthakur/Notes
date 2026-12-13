@@ -236,9 +236,7 @@ export class SyncEngine {
         remoteEntries: entriesOf(run.remoteSizes),
         completeSnapshots: this.catalog.completeSnapshots(),
         deletedPageIds: run.deletedPageIds,
-      }).filter(
-        (step) => !run.problems.has(step.path) && !run.blockedLanes.has(laneKeyOf(step)),
-      );
+      }).filter((step) => !run.problems.has(step.path) && !run.blockedLanes.has(laneKeyOf(step)));
       const firstStep = plan[0];
       if (firstStep === undefined) {
         return;

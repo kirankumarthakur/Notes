@@ -158,7 +158,6 @@ describe('sync byte budget', () => {
     await page.log.flush();
     const report = await harness.engine.syncOnce();
 
-    console.log('ONE STROKE', report.uploadedBytes, 'NOTEBOOK', notebookBytes);
     expect(report.uploadedBytes).toBeGreaterThan(0);
     expect(report.uploadedBytes).toBeLessThan(2 * KIBIBYTE);
     expect(report.downloadedBytes).toBe(0);

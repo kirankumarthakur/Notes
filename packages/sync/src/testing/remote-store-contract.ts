@@ -118,9 +118,9 @@ export function describeRemoteStoreContract(
 
         it('rejects an offset below the size with the actual size and writes nothing', async () => {
           await store.append(INDEX_SEGMENT, 0, sequentialBytes(10));
-          const failure = await store.append(INDEX_SEGMENT, 4, sequentialBytes(3)).catch(
-            (error: unknown) => error,
-          );
+          const failure = await store
+            .append(INDEX_SEGMENT, 4, sequentialBytes(3))
+            .catch((error: unknown) => error);
           expect(failure).toBeInstanceOf(OffsetMismatchError);
           expect(failure).toMatchObject({ path: INDEX_SEGMENT, expectedOffset: 4, actualSize: 10 });
           expect(await store.read(INDEX_SEGMENT)).toEqual(sequentialBytes(10));
@@ -187,9 +187,7 @@ export function describeRemoteStoreContract(
             'pages/zyxwvtsrqpnmkjhg/nested/0123456789abcdef-000002-00000000.ilog',
           ];
           for (const path of paths) {
-            await expect(store.append(path, 0, asset)).rejects.toBeInstanceOf(
-              RemoteRejectedError,
-            );
+            await expect(store.append(path, 0, asset)).rejects.toBeInstanceOf(RemoteRejectedError);
           }
           expect(await store.list()).toEqual([]);
         });

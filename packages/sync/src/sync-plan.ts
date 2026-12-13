@@ -95,7 +95,13 @@ export function planSync(input: SyncPlanInput): SyncStep[] {
       const fromLocal = localSize ?? 0;
       const fromRemote = remoteSize ?? 0;
       if (fromLocal > fromRemote) {
-        steps.push({ kind: 'upload', path, fromOffset: fromRemote, toOffset: fromLocal, isSnapshot });
+        steps.push({
+          kind: 'upload',
+          path,
+          fromOffset: fromRemote,
+          toOffset: fromLocal,
+          isSnapshot,
+        });
       } else if (fromRemote > fromLocal) {
         steps.push({
           kind: 'download',

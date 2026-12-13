@@ -376,8 +376,9 @@ class NotebookSimulation {
     const roll = this.random.next();
     if (roll < 0.5 || elements.length === 0) {
       const label = this.nextLabel(replica, 'add element');
-      const elementId =
-        this.random.chance(0.7) ? this.addStroke(document) : this.addTextBlock(document, label);
+      const elementId = this.random.chance(0.7)
+        ? this.addStroke(document)
+        : this.addTextBlock(document, label);
       await this.acknowledgeElement('add-element', replica, pageId, elementId, label);
     } else if (roll < 0.75) {
       const label = this.nextLabel(replica, 'remove element');
@@ -622,7 +623,9 @@ class NotebookSimulation {
         return;
       }
     }
-    throw this.failure(`the replicas were still exchanging data after ${MAX_SETTLING_ROUNDS} rounds`);
+    throw this.failure(
+      `the replicas were still exchanging data after ${MAX_SETTLING_ROUNDS} rounds`,
+    );
   }
 
   private async verifySettledState(): Promise<void> {
@@ -657,7 +660,9 @@ class NotebookSimulation {
     }
     for (const replica of others) {
       if (digestNotebookIndex(replica.index) !== indexDigest) {
-        throw this.failure(`${replica.name} shows a different notebook index than ${reference.name}`);
+        throw this.failure(
+          `${replica.name} shows a different notebook index than ${reference.name}`,
+        );
       }
     }
     const isIndexStranded = await this.verifyReplicatedState(
@@ -672,7 +677,9 @@ class NotebookSimulation {
       for (const replica of others) {
         const { document } = await replica.openPage(pageId);
         if (digestPageDocument(document) !== digestPageDocument(referencePage)) {
-          throw this.failure(`${replica.name} shows page ${pageId} differently than ${reference.name}`);
+          throw this.failure(
+            `${replica.name} shows page ${pageId} differently than ${reference.name}`,
+          );
         }
         documents.push(document);
       }

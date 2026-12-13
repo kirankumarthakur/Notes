@@ -12,10 +12,16 @@ import { describeRemoteStoreContract } from './testing/remote-store-contract';
 const SEGMENT = 'index/0123456789abcdef-000001-abcdefgh.ilog';
 
 /** A file system that, like a directory on disk, has no root until one is created. */
-function createRootlessFileSystem(): { fileSystem: MemoryFileSystem; ensureRoot: () => Promise<void> } {
+function createRootlessFileSystem(): {
+  fileSystem: MemoryFileSystem;
+  ensureRoot: () => Promise<void>;
+} {
   let hasRoot = false;
   const fileSystem = interceptCalls(new MemoryFileSystem(), (methodName) => {
-    if (!hasRoot && (methodName === 'list' || methodName === 'append' || methodName === 'writeAtomic')) {
+    if (
+      !hasRoot &&
+      (methodName === 'list' || methodName === 'append' || methodName === 'writeAtomic')
+    ) {
       throw new NotebookStorageError('not-found', 'The notebook directory does not exist');
     }
   });

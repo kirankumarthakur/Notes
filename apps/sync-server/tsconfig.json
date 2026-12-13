@@ -4,16 +4,10 @@
     "rootDir": "src",
     "outDir": "../../.tsbuild/sync-server",
     "tsBuildInfoFile": "../../.tsbuild/sync-server/tsconfig.tsbuildinfo",
-    "lib": [
-      "ES2023"
-    ],
-    "types": [
-      "node"
-    ]
+    "lib": ["ES2023"],
+    "types": ["node"]
   },
-  "include": [
-    "src"
-  ],
+  "include": ["src"],
   "references": [
     {
       "path": "../../packages/core"

@@ -100,12 +100,18 @@ describe('sync server', () => {
         fetch(url(`/v1/notebooks/${NOTEBOOK_ID}`), { method: 'PUT', headers }),
         fetch(url(`/v1/notebooks/${NOTEBOOK_ID}/files`), { headers }),
         fetch(fileUrl(SEGMENT), { headers }),
-        fetch(`${fileUrl(SEGMENT)}?offset=0`, { method: 'POST', headers, body: sequentialBytes(4) }),
+        fetch(`${fileUrl(SEGMENT)}?offset=0`, {
+          method: 'POST',
+          headers,
+          body: sequentialBytes(4),
+        }),
         fetch(fileUrl(MANIFEST_PATH), { method: 'PUT', headers, body: sequentialBytes(4) }),
         fetch(fileUrl(SEGMENT), { method: 'DELETE', headers }),
         fetch(url('/nowhere'), { headers }),
       ]);
-      expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401, 401, 401]);
+      expect(responses.map((response) => response.status)).toEqual([
+        401, 401, 401, 401, 401, 401, 401,
+      ]);
       expect(responses[0]?.headers.get('WWW-Authenticate')).toBe('Bearer');
       expect(await running.store.list()).toEqual([]);
     });
@@ -195,7 +201,9 @@ describe('sync server', () => {
   describe('routes and paths', () => {
     it('keeps each notebook in its own directory under the data directory', async () => {
       await running.store.append(SEGMENT, 0, sequentialBytes(10));
-      const onDisk = await readFile(join(running.dataDirectory, NOTEBOOK_ID, ...SEGMENT.split('/')));
+      const onDisk = await readFile(
+        join(running.dataDirectory, NOTEBOOK_ID, ...SEGMENT.split('/')),
+      );
       expect(new Uint8Array(onDisk)).toEqual(sequentialBytes(10));
 
       const other = new HttpRemoteStore({
@@ -340,9 +348,9 @@ describe('sync server', () => {
       try {
         await small.store.ensureNotebook();
         expect(await small.store.append(SEGMENT, 0, sequentialBytes(1000))).toBe(1000);
-        const failure = await small.store.append(SEGMENT, 1000, sequentialBytes(1001)).catch(
-          (error: unknown) => error,
-        );
+        const failure = await small.store
+          .append(SEGMENT, 1000, sequentialBytes(1001))
+          .catch((error: unknown) => error);
         expect(failure).toBeInstanceOf(RemoteRejectedError);
         expect((failure as Error).message).toContain('1000 bytes');
         expect((await small.store.read(SEGMENT))?.length).toBe(1000);

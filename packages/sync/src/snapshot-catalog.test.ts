@@ -1,6 +1,4 @@
-import {
-  CountingFileSystem,
-} from '@inkleaf/storage/testing';
+import { CountingFileSystem } from '@inkleaf/storage/testing';
 import {
   encodeSealRecord,
   encodeSegmentHeader,
@@ -105,10 +103,7 @@ describe('SnapshotCatalog', () => {
     await fileSystem.append(`${DIRECTORY}/${LOG}`, snapshotBytes(LOG_2));
     await fileSystem.append('notes.isnap', snapshotBytes(LOG));
     await fileSystem.append(corrupt, corruptBytes);
-    await fileSystem.append(
-      selfNaming,
-      snapshotBytes(`${REPLICA}-000004-dddddddd.isnap`, LOG),
-    );
+    await fileSystem.append(selfNaming, snapshotBytes(`${REPLICA}-000004-dddddddd.isnap`, LOG));
     const catalog = new SnapshotCatalog(fileSystem);
     await catalog.refresh(await fileSystem.list(''));
     expect(catalog.completeSnapshots()).toEqual([
