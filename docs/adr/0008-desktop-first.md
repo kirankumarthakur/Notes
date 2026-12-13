@@ -29,7 +29,8 @@ a real window with its own icon, file associations, and no address bar.
 
 Three things are the priority, together and unranked: **pen latency**, **performance** (large
 pages and notebooks stay fast; the app starts quickly), and **complete ink, Markdown and LaTeX
-support**. None is traded against another. Typst, the sync server and tablet behaviour are
+support**. None is traded against another. Low memory use is a standing
+requirement alongside them ([04-ink-engine.md](../architecture/04-ink-engine.md) §13). Typst, the sync server and tablet behaviour are
 secondary: kept, but never allowed to cost those three anything.
 
 ## Why keep TypeScript, now that tablets are out of the argument
@@ -54,7 +55,8 @@ small enough to replace with Tauri later without touching the packages.
 
 ## Costs accepted
 
-- Download and memory footprint of a bundled browser engine.
+- Download size, and a memory floor of a few hundred megabytes for the bundled browser engine
+  before any notebook is open. A native application would sit well below that.
 - Ink latency is bounded by Chromium's compositor: close to, but not equal to, a native ink
   layer.
 - Installers must be built per operating system; a CI workflow builds them, since a Windows

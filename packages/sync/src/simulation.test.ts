@@ -8,13 +8,17 @@ import { runSimulation } from './simulation/notebook-simulation';
  * whatever order replicas sync in and whatever goes wrong on the way, they end up with equal
  * documents and no acknowledged edit is lost. `runSimulation` documents the faults and the
  * checks; a failure names the seed, and `INKLEAF_SIMULATION_SEED=<n>` replays just that one.
- * `INKLEAF_SIMULATION_SEED=<first>-<last>` runs a range, for exploring beyond the fixed set.
+ * `INKLEAF_SIMULATION_SEED=<first>-<last>` runs a range, for exploring beyond the fixed set,
+ * and `INKLEAF_SIMULATION_STEPS=<n>` makes each of those histories longer or shorter.
  */
 
 const FIXED_SEEDS = Array.from({ length: 32 }, (_, index) => index + 1);
 
 const replaySeed = process.env['INKLEAF_SIMULATION_SEED'];
 const seeds = replaySeed === undefined ? FIXED_SEEDS : parseSeeds(replaySeed);
+
+const replaySteps = process.env['INKLEAF_SIMULATION_STEPS'];
+const replayOptions = replaySteps === undefined ? {} : { stepCount: Number(replaySteps) };
 
 function parseSeeds(text: string): number[] {
   const [first = Number.NaN, last = first] = text.split('-').map(Number);
@@ -64,7 +68,7 @@ describe('multi-replica simulation', () => {
 
   it.each(seeds)('converges without losing an acknowledged edit — seed %i', async (seed) => {
     seedPlatformRandomness(seed);
-    summaries.push(await runSimulation({ seed }));
+    summaries.push(await runSimulation({ seed, ...replayOptions }));
   });
 
   it.runIf(replaySeed === undefined)('exercised every kind of fault across the seeds', () => {

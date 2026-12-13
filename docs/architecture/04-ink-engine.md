@@ -351,3 +351,60 @@ for the highlighter and the eraser.
 percentiles, and which of measures 1–4 are active on this machine. The same counters are read by
 the performance tests. True photon latency needs a high-speed camera and is part of the manual
 device checks.
+
+## 13. Memory
+
+Low memory use is a requirement, not a by-product. The rule throughout: **memory follows what is
+on screen, not what is in the notebook.** Nothing below may add pen latency; where the two
+conflict, the wet-ink path keeps what it needs and everything else gives way.
+
+**Pixels** are the largest cost — a full-window canvas on a 4K display is about 30 MB.
+
+- Only two canvases exist for an ordinary page: committed ink and wet ink. The wet-ink canvas
+  stays allocated, because allocating at pen-down would cost latency.
+- Everything else is created on demand and released when idle: the under-text ink canvas only
+  while the page has under-text strokes in view, the wet-under canvas only while a highlighter is
+  the active tool, the overlay only while there is a selection, lasso or eraser cursor to show.
+- Paper lines are a CSS background that follows the viewport, not a canvas.
+- Zooming and panning reuse the pixels already there (a CSS transform on the existing canvas) and
+  then repaint in place. There is no bitmap tile cache and no second copy of the page at another
+  scale; zoomed-out views are made cheap by level of detail instead (below).
+- A total pixel budget still applies (§6); when the window is very large the committed-ink canvas
+  drops resolution before the wet canvas does.
+
+**Geometry.**
+
+- _Chunking._ The scene keeps strokes in spatial grid cells. Decoded samples, half-widths and
+  paths are held only for strokes in or near the viewport; for the rest the scene keeps bounds and
+  style (about 100 bytes a stroke) and the compact encoded bytes already in the document. Moving
+  the viewport decodes the cells that come into view and drops those that left, in idle time.
+- _One bounded cache._ Decoded samples and `Path2D` objects share a least-recently-used cache
+  limited by bytes, not by entry count, so one enormous stroke cannot blow it.
+- _Level of detail._ When zoomed out, a stroke's path is built from samples at least half a
+  device pixel apart — at 25 % zoom that is a fraction of the points — and strokes smaller than a
+  device pixel are drawn as dots. Paths are keyed by detail level; zooming replaces them rather
+  than accumulating them.
+- _No per-sample objects._ Samples live in typed arrays from the pointer handler to the document.
+
+**Around the ink** (the app's side of the same rule):
+
+- Only the open page's document is in memory. Other pages exist as files; search uses a text
+  index, not open documents.
+- Text-block editors are mounted only for blocks near the viewport; the rest are placeholders of
+  the measured size.
+- Images are decoded at the size they are displayed and released when off screen.
+- The Typst compiler (tens of megabytes once loaded) runs in a worker that starts when a page with
+  Typst math is shown and is terminated when none is. LaTeX needs no such machinery.
+- The undo history is capped (200 steps).
+
+**Budgets**, measured in the performance tests and reported per release:
+
+- Renderer heap plus canvas memory for a 10 000-stroke page at 1920 × 1080: under 120 MB.
+- Opening, scrolling through and closing ten large pages returns memory to within 10 % of where
+  it started (no leak).
+- The diagnostics overlay (§12) also shows canvas megabytes, cache bytes and JS heap.
+
+The floor is the embedded browser engine itself: an Electron or WebView2 application uses a few
+hundred megabytes across its processes before any notebook is open. That floor is the cost of the
+platform choice ([ADR 0008](../adr/0008-desktop-first.md)); everything above it is ours to keep
+small.
