@@ -319,3 +319,34 @@ committed layers and the overlay. It is the only class the app constructs.
   Edge, S Pen in Chrome, Wacom on desktop. For each: hand-first writing does not pan or mark;
   palm between words; eraser end and barrel button where present; hover; pinch while a pen is in
   range; latency overlay reading (`performance.now() − event.timeStamp` at paint).
+
+## 12. Latency — the first priority
+
+Pen-to-ink delay is what a person feels before anything else, so it outranks every other concern
+in this package. The engine stacks five measures; each is feature-detected and each works without
+the others.
+
+| #   | Measure                                                                                                                                                                                                                                                                                                                                            | Removes                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1   | **Raw input.** `pointerrawupdate` delivers each digitiser report as it arrives instead of once per frame; the wet canvas is painted inside that handler.                                                                                                                                                                                           | Up to one frame of input batching                |
+| 2   | **Low-latency canvas.** The wet-ink canvas is created `desynchronized`, so its pixels go to the screen without waiting for the page compositor.                                                                                                                                                                                                    | About one frame of compositing                   |
+| 3   | **Delegated ink trail.** Where `navigator.ink` exists (Chromium on Windows), the operating system's compositor draws the last few millimetres of the stroke itself, ahead of the app, from the freshest pen position. The app calls `updateInkTrailStartPoint(event, { color, diameter })` with the last point it has painted.                     | The remaining app-to-compositor gap              |
+| 4   | **Prediction.** Predicted samples are drawn as a provisional tail on the overlay and never stored. Used only where measure 3 is unavailable — the two would overlap.                                                                                                                                                                               | Perceived gap when 3 is absent                   |
+| 5   | **A quiet main thread while the pen is down.** No React render, no layout, no allocation per sample (typed arrays, reused paths), no repaint of committed layers, no document transaction until pen-up. Text editors are inert. Anything that must run (autosave, sync, search indexing) is deferred until the stroke ends or runs off the thread. | Jank: the occasional long frame that feels worst |
+
+The delegated trail is a solid line of one diameter, so it is enabled for pen brushes and disabled
+for the highlighter and the eraser.
+
+**Budgets**, measured on the reference PC and asserted (loosely) in CI:
+
+- Handler entry to wet pixels issued: median under 1 ms, 99th percentile under 4 ms, on a page
+  holding 10 000 strokes.
+- No frame over 8 ms while a stroke is in progress.
+- Pen-up to the committed stroke painted, with the wet stroke still showing until then: under
+  one frame, so ink never blinks.
+
+**Measurement.** A diagnostics overlay (off by default; `Ctrl+Shift+L`) shows, live: input rate,
+`performance.now() − event.timeStamp` at paint (input-to-paint), handler duration, frame time
+percentiles, and which of measures 1–4 are active on this machine. The same counters are read by
+the performance tests. True photon latency needs a high-speed camera and is part of the manual
+device checks.

@@ -25,6 +25,12 @@ a real window with its own icon, file associations, and no address bar.
 3. **The same app still runs in a browser** (Chromium-based browsers can open a real folder too).
    That is a convenience and the test bed, not the product.
 
+## Priorities
+
+In order: **pen latency**, **performance** (large pages and notebooks stay fast; the app starts
+quickly), then **complete ink, Markdown and LaTeX**. Typst, the sync server and tablet behaviour
+are secondary: kept, but never allowed to cost the first three anything.
+
 ## Why keep TypeScript, now that tablets are out of the argument
 
 - **The libraries.** Live-preview Markdown editing (CodeMirror), LaTeX (KaTeX), Typst (WASM) and
