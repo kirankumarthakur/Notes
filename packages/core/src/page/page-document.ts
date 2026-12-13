@@ -70,6 +70,7 @@ export interface NewStroke {
   readonly input: StrokeInput;
   /** Epoch milliseconds of the first sample. */
   readonly startedAt: number;
+  /** Initial placement; a similarity (translate, rotate, uniform scale, mirror). */
   readonly transform?: Affine | null;
 }
 
@@ -96,8 +97,9 @@ export interface NewImage {
 export interface PageChange {
   readonly origin: ChangeOrigin;
   /**
-   * New elements — including one an undo brought back. A re-created text block has a new text
-   * body, so an editor bound to the old one must re-bind.
+   * New elements — including one an undo brought back, and one another replica replaced
+   * wholesale under the same id, so treat an id already known as "start over with this element".
+   * A re-created text block has a new text body, so an editor bound to the old one must re-bind.
    */
   readonly added: readonly ElementId[];
   /** Elements whose own properties changed (style, transform, cuts, frame, order). */
@@ -108,13 +110,21 @@ export interface PageChange {
   readonly paperChanged: boolean;
 }
 
-/** Read access to a page, and notification of changes. */
+/**
+ * Read access to a page, and notification of changes.
+ *
+ * Only elements this version can read are visible: one with an unknown kind, or a missing or
+ * ill-typed property, is skipped (and left untouched in the document). Such an element appears
+ * in a change as `added` if another replica later completes it, and as `removed` if a readable
+ * element stops being readable.
+ */
 export interface PageReader {
   readonly pageId: PageId;
   getElement(id: ElementId): PageElement | undefined;
   /**
-   * Every element in paint order `(order, id)`. The same array instance is returned until the
-   * page next changes, so it can back `useSyncExternalStore`.
+   * Every element in ascending `(order, id)`, which is paint order within each layer. The same
+   * array instance is returned until an element next changes, so it can back
+   * `useSyncExternalStore`.
    */
   listElements(): readonly PageElement[];
   readonly elementCount: number;
@@ -130,11 +140,20 @@ export interface PageReader {
  * Every method is exactly one undo step — strokes drawn in quick succession never merge — unless
  * called inside {@link PageEditor.transact}, which groups several into one. Methods that take ids
  * ignore ids that do not exist: the element may have been removed concurrently by another
- * replica. Invalid arguments (non-finite numbers, non-positive sizes, a malformed colour) throw
- * `RangeError`.
+ * replica. A call that would change nothing writes nothing and adds no undo step. Invalid
+ * arguments (non-finite numbers, non-positive sizes, a malformed colour or brush, a transform
+ * that is not a similarity, samples outside the coordinate range) throw `RangeError` before
+ * anything is written. Every method throws `TypeError` once the document has been destroyed.
  */
 export interface PageEditor {
-  /** Runs `mutate` as a single transaction: one change event, one undo step, one update. */
+  /**
+   * Runs `mutate` as a single transaction: one change event, one undo step, one update.
+   *
+   * Editing methods called inside act on the document as it is at that moment, but the read
+   * model (`getElement`, `listElements`, …) keeps showing the page as it was before the
+   * transaction until it ends; `bringToFront`, `sendToBack` and `replaceStrokes` position against
+   * that earlier state. If `mutate` throws, what it had already written stays written.
+   */
   transact(mutate: () => void): void;
   addStroke(stroke: NewStroke): ElementId;
   addStrokes(strokes: readonly NewStroke[]): ElementId[];
@@ -145,6 +164,7 @@ export interface PageEditor {
    * Moves, scales or rotates elements. Strokes compose `transform` onto their own. Images map
    * their centre and scale their size by the transform's scale factor. Text blocks only move
    * (by how the transform displaces their top-left corner). Nothing but strokes rotates.
+   * `transform` must be a similarity: translate, rotate, uniform scale, mirror.
    */
   transformElements(ids: Iterable<ElementId>, transform: Affine): void;
   setStrokeStyle(ids: Iterable<ElementId>, style: Partial<StrokeStyle>): void;
@@ -155,7 +175,8 @@ export interface PageEditor {
   eraseStrokeIntervals(id: ElementId, intervals: readonly CutInterval[]): void;
   /**
    * Atomically removes strokes and adds others in their paint position — how a shape snap is
-   * expressed.
+   * expressed. The new strokes go just above the topmost removed stroke of their layer; ids that
+   * are not strokes are ignored.
    */
   replaceStrokes(removeIds: Iterable<ElementId>, add: readonly NewStroke[]): ElementId[];
   setTextBlockFrame(id: ElementId, frame: { x?: number; y?: number; width?: number }): void;

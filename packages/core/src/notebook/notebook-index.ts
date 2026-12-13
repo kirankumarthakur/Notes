@@ -28,7 +28,11 @@ export const DEFAULT_NOTEBOOK_SETTINGS: NotebookSettings = {
   typstPreamble: '',
 };
 
-/** A section or page as stored. Tombstoned nodes are never returned. */
+/**
+ * A section or page, as placed in the repaired tree: `parentId` is where the node is shown, which
+ * differs from what is stored when the stored parent is missing, a page, or part of a cycle.
+ * Tombstoned nodes are never returned.
+ */
 export interface IndexNode {
   readonly id: NodeId;
   readonly kind: NodeKind;
@@ -37,7 +41,7 @@ export interface IndexNode {
   readonly parentId: NodeId | null;
   /** Fractional-index key among siblings. */
   readonly order: string;
-  /** ISO 8601. */
+  /** ISO 8601. A node stored without one reports the Unix epoch. */
   readonly createdAt: string;
   /** ISO 8601 while the node is in the trash, otherwise `null`. */
   readonly trashedAt: string | null;
@@ -59,7 +63,11 @@ export interface NotebookTree {
   readonly trash: readonly TreeNode[];
 }
 
-/** Where to put a node among its new siblings. Omit both anchors to append at the end. */
+/**
+ * Where to put a node among its new siblings. Omit both anchors to append at the end; giving
+ * both is an error. An anchor that is not a child of the parent (another replica may just have
+ * moved it) is ignored, and the node is appended.
+ */
 export interface NodePlacement {
   readonly parentId: NodeId | null;
   /** Place immediately before this sibling. */
@@ -93,20 +101,29 @@ export interface NotebookIndex extends ReplicatedDocument {
   listDeletedPageIds(): readonly PageId[];
 
   // ── Writing ────────────────────────────────────────────────────────────────────────────────
+  //
+  // Methods that take a node id ignore one that is unknown or tombstoned: another replica may
+  // have deleted the node for good. A call that would change nothing writes nothing.
+
+  /** @throws RangeError for a paper style or math syntax that does not exist. */
   updateSettings(settings: Partial<NotebookSettings>): void;
+  /** @throws RangeError if the placement's parent is not a section of this notebook. */
   createSection(title: string, placement?: NodePlacement): NodeId;
+  /** @throws RangeError if the placement's parent is not a section of this notebook. */
   createPage(title: string, placement?: NodePlacement): PageId;
   renameNode(id: NodeId, title: string): void;
   /**
    * Moves a node.
-   * @throws RangeError if the move would put a section inside its own descendant, or the new
-   * parent is a page.
+   * @throws RangeError if the move would put a section inside itself or its own descendant, or
+   * the new parent is not a section of this notebook (it is a page, unknown or tombstoned).
    */
   moveNode(id: NodeId, placement: NodePlacement): void;
   trashNode(id: NodeId): void;
+  /** Takes a node out of the trash. A node trashed only through an ancestor is unaffected. */
   restoreNode(id: NodeId): void;
   /**
-   * Deletes a trashed node and its whole subtree for good by tombstoning them.
+   * Deletes a node that is in the trash — trashed itself, or inside a trashed section — and its
+   * whole subtree for good by tombstoning them.
    * @throws RangeError if the node is not in the trash.
    */
   deleteNodePermanently(id: NodeId): void;

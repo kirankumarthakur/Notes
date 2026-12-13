@@ -23,10 +23,16 @@ const ID = '[0-9a-hjkmnp-tv-z]{16}';
 const NONCE = `[0-9a-hjkmnp-tv-z]{${SEGMENT_NONCE_LENGTH}}`;
 const SEGMENT_FILE_NAME = new RegExp(`^(${ID})-(\\d{6,})-(${NONCE})\\.(ilog|isnap)$`);
 const PAGE_FILE_PATH = new RegExp(`^${PAGES_DIRECTORY}/(${ID})/`);
+const PAGE_DIRECTORY = new RegExp(`^${PAGES_DIRECTORY}/${ID}$`);
 const ASSET_FILE_PATH = new RegExp(`^${ASSETS_DIRECTORY}/([0-9a-f]{2})/([0-9a-f]{64})$`);
 
 export function pageDirectory(pageId: PageId): string {
   return `${PAGES_DIRECTORY}/${pageId}`;
+}
+
+/** True for a directory that holds a document's segments: `index` or `pages/<pageId>`. */
+export function isDocumentDirectory(directory: string): boolean {
+  return directory === INDEX_DIRECTORY || PAGE_DIRECTORY.test(directory);
 }
 
 export interface SegmentFileName {
@@ -79,9 +85,8 @@ export function classifyPath(path: string): NotebookPathKind {
     return { kind: 'asset', hash: assetMatch[2] as AssetHash };
   }
   const directory = directoryOfPath(path);
-  const isDocumentDirectory = directory === INDEX_DIRECTORY || PAGE_FILE_PATH.test(`${directory}/`);
   const name = parseSegmentFileName(fileNameOfPath(path));
-  if (isDocumentDirectory && name !== null) {
+  if (isDocumentDirectory(directory) && name !== null) {
     return { kind: 'segment', directory, name };
   }
   return { kind: 'unknown' };

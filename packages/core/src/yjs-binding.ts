@@ -7,6 +7,8 @@
  */
 import type * as Y from 'yjs';
 import type { ElementId } from './ids';
+import type { PageDocument } from './page/page-document';
+import { findYjsTextBinding } from './page/yjs-page-document';
 
 export interface YjsTextBinding {
   /**
@@ -17,4 +19,18 @@ export interface YjsTextBinding {
   textBody(id: ElementId): Y.Text | undefined;
   /** The page's shared undo manager, so the editor's keystrokes join the single history. */
   readonly undoManager: Y.UndoManager;
+}
+
+/**
+ * The text binding of a page created by `createPageDocument`.
+ *
+ * @throws TypeError for any other implementation of `PageDocument`: only the Yjs-backed document
+ * has CRDT text to bind to.
+ */
+export function getYjsTextBinding(page: PageDocument): YjsTextBinding {
+  const binding = findYjsTextBinding(page);
+  if (binding === undefined) {
+    throw new TypeError('This page document was not created by createPageDocument()');
+  }
+  return binding;
 }

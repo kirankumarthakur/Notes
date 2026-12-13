@@ -1,9 +1,17 @@
 export * from './ids';
 export * from './geometry';
 export * from './varint';
+export * from './fractional-order';
 export * from './stroke/stroke';
 export * from './stroke/stroke-samples';
+export * from './stroke/stroke-codec';
 export * from './stroke/cuts';
 export * from './replication/replicated-document';
 export * from './page/page-document';
+export { createPageDocument } from './page/yjs-page-document';
+export * from './page/page-markdown';
+export * from './page/page-text';
 export * from './notebook/notebook-index';
+export { repairTree } from './notebook/tree-repair';
+export type { StoredIndexNode } from './notebook/tree-repair';
+export * from './notebook/yjs-notebook-index';
