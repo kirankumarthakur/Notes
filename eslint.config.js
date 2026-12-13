@@ -26,6 +26,18 @@ export default tseslint.config(
     },
   },
   {
+    // TypeScript already reports undefined names, and knows each workspace's globals.
+    files: ['**/*.{ts,tsx}'],
+    rules: { 'no-undef': 'off' },
+  },
+  {
+    files: ['scripts/**/*.mjs', '*.config.js'],
+    languageOptions: {
+      globals: { console: 'readonly', process: 'readonly', fetch: 'readonly', URL: 'readonly' },
+    },
+    rules: { 'no-console': 'off' },
+  },
+  {
     // Layering: lower layers must never import upper ones. See docs/architecture/01-high-level-design.md.
     files: ['packages/core/**/*.ts'],
     rules: {

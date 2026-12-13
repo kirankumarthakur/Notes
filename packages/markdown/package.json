@@ -8,6 +8,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@myriaddreamin/typst-ts-renderer": "^0.7.0",
+    "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
+    "@myriaddreamin/typst.ts": "^0.7.0",
     "highlight.js": "^11.11.0",
     "katex": "^0.19.1",
     "markdown-it": "^14.1.0"

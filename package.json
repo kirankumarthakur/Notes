@@ -22,7 +22,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "fetch:typst-fonts": "node scripts/fetch-typst-fonts.mjs",
+    "postinstall": "node scripts/fetch-typst-fonts.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

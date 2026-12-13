@@ -10,3 +10,4 @@ playwright-report/
 *.log
 .env
 .env.*
+apps/web/public/typst-fonts/
