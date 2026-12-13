@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Inkleaf — text editor</title>
+  </head>
+  <body>
+    <main class="harness">
+      <section class="paper" aria-label="Page">
+        <div class="text-block" data-block="prose"></div>
+        <div class="text-block" data-block="scratch"></div>
+        <div class="text-block" data-block="typst"></div>
+      </section>
+      <section class="paper paper-replica" aria-label="Second replica">
+        <p class="paper-caption">The same page on another replica</p>
+        <div class="text-block" data-block="replica-scratch"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

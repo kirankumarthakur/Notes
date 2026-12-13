@@ -294,8 +294,9 @@ export class DocumentLog {
   }
 
   /**
-   * True when this replica has accumulated enough closed segments, or enough `UPDATE` records in
-   * them, for compaction to be worthwhile (format §5). Based on what the last read saw.
+   * True when this replica has accumulated enough closed, sealed segments, or enough `UPDATE`
+   * records in them, for compaction to be worthwhile (format §5). Based on what the last read
+   * saw.
    */
   async isCompactionDue(): Promise<boolean> {
     if (this.isReadOnly) {
@@ -307,7 +308,8 @@ export class DocumentLog {
     for (const entry of await this.journal.listSegments(this.directory)) {
       const segment = statusByPath.get(entry.path);
       const isSuperseded = entry.supersededAtMs !== null || segment?.isSuperseded === true;
-      if (entry.isClosed && segment !== undefined && !isSuperseded) {
+      // Segments without `SEAL` are never compacted (see `planCompaction`), so they do not count.
+      if (entry.isClosed && segment !== undefined && !isSuperseded && segment.isComplete) {
         segmentCount += 1;
         updateCount += segment.updateCount;
       }
@@ -318,9 +320,11 @@ export class DocumentLog {
   }
 
   /**
-   * Replaces this replica's closed segments with one snapshot segment that names them (format
-   * §5). Nothing is deleted: the old segments stay until {@link pruneSuperseded} removes them
-   * after the grace period.
+   * Replaces this replica's closed segments that end in `SEAL` with one snapshot segment that
+   * names them (format §5). Nothing is deleted: the old segments stay until
+   * {@link pruneSuperseded} removes them after the grace period. A segment whose session ended
+   * without sealing it is left as it is, for good: it cannot be told from a shorter copy of a
+   * file that is longer elsewhere.
    *
    * `document` must be the live document this log persists, with everything `readNew` returned
    * already applied. Take the notebook's compaction lock first when several tabs may run.
@@ -722,16 +726,21 @@ export class DocumentLog {
       throw asStorageError(error, `scan ${this.directory} for compaction`);
     }
 
-    // S: this replica's closed segments, by its own journal, that are present and not already
+    // This replica's closed segments, by its own journal, that are present and not already
     // superseded on disk.
     const statusByPath = new Map(scan.segments().map((segment) => [segment.path, segment]));
-    const chosen = journalled.flatMap((entry) => {
+    const candidates = journalled.flatMap((entry) => {
       const segment = statusByPath.get(entry.path);
       return entry.isClosed && segment !== undefined && !segment.isSuperseded ? [segment] : [];
     });
-    if (chosen.some((segment) => segment.problem?.kind === 'corruption')) {
+    if (candidates.some((segment) => segment.problem?.kind === 'corruption')) {
       return { status: 'skipped', reason: 'corrupt-segment' };
     }
+    // S: of those, only the ones that end in `SEAL`. A snapshot hides every copy of what it
+    // names, and a file without `SEAL` may be longer in another store than it is here: this
+    // folder may have been restored from a copy taken while the segment was still being
+    // written. Only a sealed file is provably the whole file.
+    const chosen = candidates.filter((segment) => segment.isComplete);
     const isLoneSnapshot = chosen.length === 1 && chosen[0]?.name.kind === 'snapshot';
     if (chosen.length === 0 || isLoneSnapshot) {
       return { status: 'skipped', reason: 'nothing-to-compact' };

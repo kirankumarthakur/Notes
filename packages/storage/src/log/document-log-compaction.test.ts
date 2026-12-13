@@ -849,11 +849,24 @@ describe('crashes during compaction', () => {
         expect(afterPrune.equals(expected), context).toBe(true);
         expect(afterPrune.values(), context).toContain('after the crash');
 
-        // Pruning left exactly one file of this replica: the final snapshot.
+        // Pruning left one sealed file of this replica, the final snapshot, and at most the one
+        // file the dead session never sealed (its segment, or the snapshot it was writing):
+        // without `SEAL` a file cannot be told from a shorter copy of a longer one, so it is
+        // never compacted away.
         const ownPaths = (await listPaths(world.fileSystem)).filter(
           (path) => replicaOf(path) === REPLICA_A,
         );
-        expect(ownPaths.map(kindOf), context).toEqual(['snapshot']);
+        const sealedKinds: (string | undefined)[] = [];
+        let unsealedCount = 0;
+        for (const path of ownPaths) {
+          if ((await decodeFile(world.fileSystem, path)).state.isSealed) {
+            sealedKinds.push(kindOf(path));
+          } else {
+            unsealedCount += 1;
+          }
+        }
+        expect(sealedKinds, context).toEqual(['snapshot']);
+        expect(unsealedCount, context).toBeLessThanOrEqual(1);
         const scanner = new SupersessionScanner(world.fileSystem);
         expect(await scanner.findSupersededPaths(await world.fileSystem.list('')), context).toEqual(
           new Set(),
@@ -967,6 +980,100 @@ describe('a rolled-back clone of a replica', () => {
     await mergedClone.prune();
     const afterPrune = await loadSetDocument(merged, DIRECTORY);
     expect(afterPrune.equals(document)).toBe(true);
+  });
+});
+
+describe('a replica restored from a copy taken in the middle of a session', () => {
+  /** Copies what `source` has more of, file by file, as any sync would. */
+  async function copyMissingTails(source: MemoryFileSystem, target: MemoryFileSystem) {
+    for (const entry of await source.list('')) {
+      const held = (await target.read(entry.path))?.length ?? 0;
+      if (entry.size > held) {
+        const tail = (await source.read(entry.path, { offset: held })) as Uint8Array;
+        await target.append(entry.path, tail, { expectedSize: held });
+      }
+    }
+  }
+
+  it.each([
+    ['the session was killed later', false],
+    ['the session closed cleanly later', true],
+  ])(
+    'does not supersede a segment of which a longer copy exists elsewhere (%s)',
+    async (_name, closesCleanly) => {
+      const world = createWorld();
+      await writeHistory(world);
+      const session = await world.replicaA.open();
+      session.document.add('written before the backup');
+      await session.log.flush();
+      // The folder and the profile are copied while the session's segment is still open…
+      const backupFileSystem = world.fileSystem.clone();
+      const backupJournal = world.replicaA.journal.clone();
+      // …the session writes more into that same segment, and a sync carries it elsewhere.
+      session.document.add('written after the backup');
+      await session.log.flush();
+      if (closesCleanly) {
+        await session.log.close();
+      }
+      const elsewhere = world.fileSystem.clone();
+
+      // The device is restored from the copy: it holds a shorter prefix of that segment, and
+      // its journal, seeing no live session, counts the segment as closed.
+      const restored = new Replica('restored', backupFileSystem, world.timers, backupJournal);
+      const result = await restored.compact();
+      const openSegmentPath = (await backupJournal.listSegments(DIRECTORY)).at(-2)?.path;
+      if (result.status === 'compacted') {
+        expect(result.supersededPaths).not.toContain(openSegmentPath);
+      }
+
+      // Whatever it wrote reaches the store that has the longer copy. Nothing may be hidden.
+      await copyMissingTails(backupFileSystem, elsewhere);
+      const document = await loadSetDocument(elsewhere, DIRECTORY);
+      expect(document.values()).toContain('written before the backup');
+      expect(document.values()).toContain('written after the backup');
+
+      // And the other way round: the restored device gets the tail back and keeps reading it.
+      await copyMissingTails(elsewhere, backupFileSystem);
+      const recovered = await loadSetDocument(backupFileSystem, DIRECTORY);
+      expect(recovered.equals(document)).toBe(true);
+    },
+  );
+
+  it('still compacts the sealed segments around the one it cannot vouch for', async () => {
+    const world = createWorld();
+    await writeHistory(world);
+    const session = await world.replicaA.open();
+    session.document.add('in a segment that is never sealed');
+    await session.log.flush();
+    session.log.destroy();
+
+    const result = await world.replicaA.compact();
+    if (result.status !== 'compacted') {
+      throw new Error('expected a compaction');
+    }
+    // Three sealed segments of the history; the killed session's segment stays as it is.
+    expect(result.supersededPaths).toHaveLength(3);
+    const document = await loadSetDocument(world.fileSystem, DIRECTORY);
+    expect(document.values().sort()).toEqual(
+      [...HISTORY_VALUES, 'in a segment that is never sealed'].sort(),
+    );
+  });
+
+  it('does not count unsealed segments towards compaction being due', async () => {
+    const world = createWorld({ compactionSegmentThreshold: 2 });
+    for (let session = 0; session < 4; session += 1) {
+      const { document, log } = await world.replicaA.open();
+      document.add(`killed session ${session}`);
+      await log.flush();
+      log.destroy();
+    }
+    const opened = await world.replicaA.open();
+    expect(await opened.log.isCompactionDue()).toBe(false);
+    expect(await opened.log.compact(opened.document)).toEqual({
+      status: 'skipped',
+      reason: 'nothing-to-compact',
+    });
+    await opened.log.close();
   });
 });
 

@@ -14,12 +14,21 @@ export interface TypstFragment {
 
 /** Everything besides the fragment that affects its output; all of it is part of the cache key. */
 export interface TypstCompileOptions {
-  /** CSS colour for text, e.g. `#1c1b19`. Typst output cannot inherit the page's colour. */
+  /**
+   * CSS colour for text, in hex (`#1c1b19`) or `rgb()`/`rgba()` notation — the forms
+   * `getComputedStyle` reports. Typst output cannot inherit the page's colour.
+   */
   readonly textColor: string;
   /** Font size the surrounding text is set in, in CSS pixels. */
   readonly fontSizePx: number;
   /** Notebook-wide Typst source prepended to every fragment. */
   readonly preamble: string;
+  /**
+   * Width, in CSS pixels, that block markup fragments (fenced `typst` blocks) are laid out in,
+   * so that their paragraphs wrap. Without it such a fragment is as wide as its content and
+   * never wraps. Math fragments are always as wide as their content.
+   */
+  readonly blockWidthPx?: number;
 }
 
 /** A compiled fragment. Lengths are in em of the surrounding text so the result scales with it. */
@@ -29,7 +38,10 @@ export interface TypstRendering {
   readonly svg: string;
   readonly widthEm: number;
   readonly heightEm: number;
-  /** Distance from the top of the SVG down to the text baseline, or `null` if unknown. */
+  /**
+   * Distance from the top of the SVG down to the text baseline, or `null` if unknown. Block
+   * fragments have no baseline to align and always report `null`.
+   */
   readonly baselineEm: number | null;
 }
 
@@ -48,7 +60,9 @@ export type TypstResult = TypstRendering | TypstFailure;
 export interface TypstCompiler {
   /**
    * Compiles fragments, returning one result per fragment in order. Never rejects for invalid
-   * Typst — that is a {@link TypstFailure}. Rejects only if the compiler itself cannot load.
+   * Typst — that is a {@link TypstFailure}. Rejects with {@link TypstUnavailableError} if the
+   * compiler itself cannot load, and with `RangeError` for options that are not usable (a colour
+   * it cannot read, a font size that is not positive).
    */
   compile(
     fragments: readonly TypstFragment[],

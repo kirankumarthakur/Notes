@@ -7,6 +7,7 @@
     "start": "tsx src/main.ts"
   },
   "dependencies": {
+    "@inkleaf/core": "*",
     "@inkleaf/storage": "*",
     "@inkleaf/sync": "*"
   },
