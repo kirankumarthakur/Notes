@@ -1,6 +1,7 @@
 # ADR 0001 — Build on the web platform, in TypeScript
 
-**Status:** accepted · 2026-12-13
+**Status:** accepted · 2026-12-13 · amended by [ADR 0008](0008-desktop-first.md): the PC, not the
+tablet, is the primary target, and the app ships in a desktop shell.
 
 ## Context
 

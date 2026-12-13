@@ -20,7 +20,7 @@ their accepted findings are folded into these documents.
 | G3  | **Cheap to sync.** Editing a 1 GB notebook uploads kilobytes. Works with Dropbox, iCloud Drive, OneDrive, Syncthing, or a tiny self-hosted server.     | No monolithic notebook file. No file that two writers both write.                            |
 | G4  | **Never lose or fork work.** Two devices editing the same page offline converge to the same result with both people's work intact.                     | A CRDT document model; no last-writer-wins on whole pages.                                   |
 | G5  | **Local first.** Everything works offline, with no account.                                                                                            | All state lives in the notebook folder; the network is optional.                             |
-| G6  | **One codebase for tablet, desktop and web.** Pens live on iPads, Surfaces and Android tablets.                                                        | Web platform (PWA), optionally wrapped in a native shell later.                              |
+| G6  | **PC first, one codebase.** The reference device is a PC with keyboard, mouse and a pen; the same code also runs in a browser and on tablets.          | Web platform in a desktop shell ([ADR 0008](../adr/0008-desktop-first.md)).                  |
 
 G4 has one stated exception: when one device deletes an element (or a page) while another edits
 it, the deletion wins. Deleted pages go through a trash first; deleted elements are one undo away
